@@ -1,0 +1,22 @@
+# ==============================================================================
+# Adaptive Underworld Recon Array (A.U.R.A.)
+# Copyright (C) 2026 JeffTheNerdDev96
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 JeffTheNerdDev96
+#
+# Protected by GNU Affero General Public License Version 3 (AGPL-3.0)
+# ==============================================================================
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Adaptive Underworld Recon Array
+GenericName=EVE Online Tactical Companion
+Comment=Offline-First EVE Online Tactical Companion & Local Phi-4 Mini Copilot
+Exec="{{LINUX_DIR}}/run_aura.sh"
+Icon={{SOURCE_DIR}}/assets/brand/app_icon.png
+Terminal=false
+Categories=Game;Utility;
+Keywords=eve;online;intel;tactical;radar;dscan;fitting;wormhole;
+StartupNotify=true
+StartupWMClass=AURA

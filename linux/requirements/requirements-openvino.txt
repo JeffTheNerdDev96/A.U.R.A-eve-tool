@@ -1,0 +1,11 @@
+# ==============================================================================
+# Adaptive Underworld Recon Array (A.U.R.A.)
+# Copyright (C) 2026 JeffTheNerdDev96
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 JeffTheNerdDev96
+#
+# Protected by GNU Affero General Public License Version 3 (AGPL-3.0)
+# ==============================================================================
+# Optional Linux OpenVINO runtime (EXPERIMENTAL — requires host Intel Level Zero GPU/NPU drivers)
+openvino>=2024.4.0

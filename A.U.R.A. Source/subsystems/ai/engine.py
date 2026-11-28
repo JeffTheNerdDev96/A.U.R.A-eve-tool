@@ -89,8 +89,27 @@ def _init_cuda_runtime():
     _CUDA_INITIALIZED = True
 
 
+def _llama_shared_lib_names() -> tuple[str, ...]:
+    """Returns candidate llama.cpp shared-library filenames for the host operating system."""
+    if sys.platform == "win32":
+        return ("llama.dll",)
+    if sys.platform == "darwin":
+        return ("libllama.dylib",)
+    return ("libllama.so", "libllama.so.0")
+
+
+def _prepend_library_path(directory: str) -> None:
+    """Prepends a directory to LD_LIBRARY_PATH on POSIX hosts (no-op on Windows)."""
+    if sys.platform == "win32" or not directory or not os.path.isdir(directory):
+        return
+    current = os.environ.get("LD_LIBRARY_PATH", "")
+    parts = current.split(os.pathsep) if current else []
+    if directory not in parts:
+        os.environ["LD_LIBRARY_PATH"] = f"{directory}{os.pathsep}{current}" if current else directory
+
+
 def _init_vulkan_runtime():
-    """Initializes Vulkan backend libraries for direct GPU acceleration on Intel Arc/Iris, AMD, and NVIDIA."""
+    """Initializes llama.cpp GPU backend libraries (Vulkan/CUDA) for the host platform."""
     global _VULKAN_INITIALIZED
     if _VULKAN_INITIALIZED:
         return
@@ -100,32 +119,39 @@ def _init_vulkan_runtime():
     except Exception as exc:
         log_soft_failure("_init_vulkan_runtime.configure_llama_dll_paths", exc)
     source_dir = os.path.dirname(os.path.abspath(__file__))
-    root_dir = os.path.dirname(source_dir)
+    root_dir = os.path.dirname(os.path.dirname(source_dir))
     exe_dir = os.path.dirname(sys.executable)
     meipass = getattr(sys, "_MEIPASS", None)
 
-    candidates = []
+    candidate_dirs = []
     if meipass:
-        candidates.append(os.path.join(meipass, "llama_cpp", "lib", "llama.dll"))
-        candidates.append(os.path.join(meipass, "requirements", "vulkan_llama", "llama.dll"))
-    candidates.extend([
-        os.path.join(exe_dir, "llama_cpp", "lib", "llama.dll"),
-        os.path.join(exe_dir, "requirements", "vulkan_llama", "llama.dll"),
-        os.path.join(source_dir, "requirements", "vulkan_llama", "llama.dll"),
-        os.path.join(root_dir, "requirements", "vulkan_llama", "llama.dll"),
-        os.path.join(source_dir, "vulkan_llama", "llama.dll"),
+        candidate_dirs.append(os.path.join(meipass, "llama_cpp", "lib"))
+        candidate_dirs.append(os.path.join(meipass, "requirements", "vulkan_llama"))
+        candidate_dirs.append(os.path.join(meipass, "vulkan_llama"))
+    candidate_dirs.extend([
+        os.path.join(exe_dir, "llama_cpp", "lib"),
+        os.path.join(exe_dir, "requirements", "vulkan_llama"),
+        os.path.join(source_dir, "requirements", "vulkan_llama"),
+        os.path.join(root_dir, "requirements", "vulkan_llama"),
+        os.path.join(source_dir, "vulkan_llama"),
     ])
-    for p in candidates:
-        if p and os.path.exists(p):
-            v_dir = os.path.dirname(p)
-            os.environ["LLAMA_CPP_LIB"] = p
-            if hasattr(os, "add_dll_directory") and sys.platform == "win32":
-                try:
-                    os.add_dll_directory(v_dir)
-                except OSError as exc:
-                    log_soft_failure("_init_vulkan_runtime.add_dll_directory", exc)
-            _VULKAN_INITIALIZED = True
-            break
+    lib_names = _llama_shared_lib_names()
+    for d in candidate_dirs:
+        if not d or not os.path.isdir(d):
+            continue
+        for lib_name in lib_names:
+            p = os.path.join(d, lib_name)
+            if os.path.isfile(p):
+                os.environ["LLAMA_CPP_LIB"] = p
+                if sys.platform == "win32" and hasattr(os, "add_dll_directory"):
+                    try:
+                        os.add_dll_directory(d)
+                    except OSError as exc:
+                        log_soft_failure("_init_vulkan_runtime.add_dll_directory", exc)
+                else:
+                    _prepend_library_path(d)
+                _VULKAN_INITIALIZED = True
+                return
 
 
 MODEL_LOAD_TIMEOUT_SEC = 60

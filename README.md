@@ -8,9 +8,11 @@ A.U.R.A. is an unofficial, community-developed, fan-made tactical companion. It 
 
 ---
 
-Windows client support: Works with Steam Proton 11+ (verified on Ubuntu 24.04 and Fedora 43).
+Windows & Proton support: Verified on native Windows 10/11 and **Steam Proton 11+** (Ubuntu 24.04 / Fedora 43).
 
-Linux edition: https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux (native Linux environments only).
+Native Linux support *(Experimental)*: Unified directly in this repository under [`linux/`](linux/README.md) (`./linux/install.sh` for Debian/Ubuntu, Fedora, Arch, and openSUSE — sharing the same `A.U.R.A. Source/` codebase).
+
+**Other Active Supported Edition (Rust, No-AI / No-LLM):** [Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array) — a Rust implementation based on this repository, built **without AI and without LLM integration** for pilots who want a pure deterministic local EVE Online tactical companion.
 
 ---
 
@@ -82,10 +84,15 @@ git clone https://github.com/JeffTheNerdDev96/A.U.R.A-eve-tool.git
 cd A.U.R.A-eve-tool
 ```
 
+**Windows:**
 1. `A.U.R.A. Source/bat scripts for install/install_auto.bat` (or a named hardware script in that folder).
 2. `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`)
 
-Standalone installer: `AURA_Setup_v1.0-beta.exe` *(delayed for the initial beta — run from source or via Steam Proton 11+ using the scripts above)*.
+**Native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE)*:**
+1. `./linux/install.sh`
+2. `./linux/run_aura.sh` (or `aura` from your terminal / desktop application menu)
+
+Standalone installer: `AURA_Setup_v1.0-beta.exe` *(delayed for the initial beta — run from source, via Steam Proton 11+, or via `./linux/install.sh` above)*.
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 

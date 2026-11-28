@@ -156,11 +156,62 @@ def _vulkan_bin_dirs() -> List[str]:
     return dirs
 
 
+def _prepend_ld_library_path(path: str) -> None:
+    if not path or not os.path.isdir(path):
+        return
+    current = os.environ.get("LD_LIBRARY_PATH", "")
+    if path not in current.split(os.pathsep):
+        os.environ["LD_LIBRARY_PATH"] = f"{path}{os.pathsep}{current}" if current else path
+
+
+def check_vulkan_driver_available() -> bool:
+    """Checks if a Vulkan loader library is present on POSIX or Windows."""
+    import ctypes
+    names = ("vulkan-1.dll",) if sys.platform == "win32" else ("libvulkan.so.1", "libvulkan.so")
+    for libname in names:
+        try:
+            ctypes.CDLL(libname)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def check_cuda_driver_available() -> bool:
+    """Checks if a CUDA driver/runtime library is present on POSIX or Windows."""
+    import ctypes
+    names = ("nvcuda.dll",) if sys.platform == "win32" else ("libcuda.so.1", "libcuda.so", "libcudart.so")
+    for libname in names:
+        try:
+            ctypes.CDLL(libname)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def bootstrap_llama_runtime() -> None:
+    """Canonical cross-platform entrypoint to bootstrap llama_cpp shared libraries."""
+    configure_llama_dll_paths()
+
+
 def configure_llama_dll_paths(site_packages: Optional[str] = None) -> List[str]:
-    """Add llama_cpp/lib, CUDA toolkit, and Vulkan runtime dirs to DLL search path."""
+    """Add llama_cpp/lib, CUDA toolkit, and Vulkan runtime dirs to DLL / shared-lib search path."""
     diagnostics: List[str] = []
     if sys.platform != "win32":
-        diagnostics.append("non-Windows: skipped DLL path bootstrap")
+        for sp in _resolve_site_packages(site_packages):
+            for rel in ("llama_cpp/lib", "llama_cpp"):
+                path = os.path.join(sp, rel.replace("/", os.sep))
+                if os.path.isdir(path):
+                    _prepend_ld_library_path(path)
+                    diagnostics.append(f"added llama path: {path}")
+        for cp in ("/usr/local/cuda/lib64", "/usr/local/cuda/targets/x86_64-linux/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib64"):
+            if os.path.isdir(cp):
+                _prepend_ld_library_path(cp)
+        if check_vulkan_driver_available():
+            diagnostics.append("Vulkan driver (libvulkan.so.1) verified.")
+        if check_cuda_driver_available():
+            diagnostics.append("CUDA driver (libcuda.so.1) verified.")
         return diagnostics
 
     diagnostics.extend(_sanitize_stale_toolkit_env())

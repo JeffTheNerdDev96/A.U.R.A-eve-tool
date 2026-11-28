@@ -10,7 +10,7 @@ Not affiliated with or endorsed by CCP Games / Fenris Creations. EVE Online is a
 
 ## 1. Overview
 
-A.U.R.A. is an **offline-first Windows companion** for EVE Online (Linux/Proton users: see the [Linux edition](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux)). Operating with **100% No-ESI architecture**, it tails local **Chatlogs** and **Gamelogs** on disk, parses clipboard **pastes** (intel, D-scan, fleet rosters, EFT, probe scanner, survey scans, cargo/loot, killmails), renders **stargate bubble graphs** from a bundled map snapshot, provides **wormhole chain topology and signature tracking**, integrates **Alliance XMPP tactical communications**, and provides onboard AI reasoning via a local **Phi-4 Mini 4-bit GGUF** (`llama.cpp`). There is no cloud telemetry at runtime.
+A.U.R.A. is an **offline-first, cross-platform companion** for EVE Online supporting Windows, **Steam Proton 11+**, and native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE via `linux/install.sh`)*. (For a Rust version based on this repo **without AI and without LLM integration**, see [Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array).) Operating with **100% No-ESI architecture**, it tails local **Chatlogs** and **Gamelogs** on disk, parses clipboard **pastes** (intel, D-scan, fleet rosters, EFT, probe scanner, survey scans, cargo/loot, killmails), renders **stargate bubble graphs** from a bundled map snapshot, provides **wormhole chain topology and signature tracking**, integrates **Alliance XMPP tactical communications** and **Mumble VOIP**, and provides onboard tactical copilot reasoning via a local **Microsoft Phi-4 Mini 4-bit GGUF** (`llama.cpp`). There is no cloud telemetry at runtime.
 
 ### What it is
 
@@ -315,11 +315,13 @@ All diagnostic errors are logged to `logs/crash.log`:
 
 ## 14. Linux, Steam Deck & Proton Compatibility
 
-Native Linux packaging lives in a **separate repository**: [A.U.R.A.-eve-tool-linux](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux). This Windows tree can still be run under **Valve Proton**, GE-Proton, Proton Experimental, or a standard Wine prefix.
+Native Linux support has been **migrated back into this unified repository** under [`linux/`](linux/README.md) — sharing the same `A.U.R.A. Source/` codebase as Windows.
 
-1. **Proton / Windows Setup:** Run via `scripts/run.bat` (or `AURA_Setup_v1.0-beta.exe` once the standalone installer is released), or copy the application folder to your Linux drive.
-2. **Add Non-Steam Game:** In Steam, click **Add a Non-Steam Game** and point at the installed Windows executable (or `scripts/run.bat` / `scripts/Launch_A.U.R.A_Debug.bat` from a source checkout). Prefer the Linux edition repo when you want a native launcher.
-3. **Compatibility:** Under shortcut Properties → **Compatibility** → select **Proton 11** or Proton Experimental.
-4. **Chatlog Auto-Discovery:** Steam installations auto-discover the EVE Online log directory under:
-   `~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Chatlogs`
-5. **Vulkan Compute:** Hardware acceleration passes directly through Proton's `vulkan-1.dll` to host Mesa RADV or NVIDIA drivers.
+- **Native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE)*:** Run `./linux/install.sh` from the repository root, then launch with `./linux/run_aura.sh` (or `aura`). Supports Wayland/X11, system `libopus`, Tesseract OCR, and automatic EVE log discovery across Steam Proton, Flatpak Steam, Lutris, and Wine.
+- **Steam Proton 11+ (Primary Verified Beta Layer & Immutable Distros like SteamOS / Bazzite):**
+  1. **Proton / Windows Setup:** Run via `scripts/run.bat` (or `AURA_Setup_v1.0-beta.exe` once the standalone installer is released), or copy the application folder to your Linux drive.
+  2. **Add Non-Steam Game:** In Steam, click **Add a Non-Steam Game** and point at the Windows executable (or `scripts/run.bat` / `scripts/Launch_A.U.R.A_Debug.bat`).
+  3. **Compatibility:** Under shortcut Properties → **Compatibility** → select **Proton 11** or Proton Experimental.
+  4. **Chatlog Auto-Discovery:** Steam installations auto-discover the EVE Online log directory under:
+     `~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Chatlogs`
+  5. **Vulkan Compute:** Hardware acceleration passes directly through Proton's `vulkan-1.dll` to host Mesa RADV or NVIDIA drivers.

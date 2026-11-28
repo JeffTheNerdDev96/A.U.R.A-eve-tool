@@ -69,8 +69,17 @@ A.U.R.A. Source/
 │       ├── xmpp_tab.py            # XMPP tactical communications & broadcast pings
 │       └── voip_tab.py            # Mumble voice session, channel tree & text stream
 │
-├── bat scripts for install/       # Organized environment install and venv scripts
+├── bat scripts for install/       # Windows hardware-specific venv/wheel installer scripts
+├── requirements/                  # Shared requirements-base.txt + Windows overlays
 └── tools/                         # Build, packaging, diagnostics & tests
+
+linux/                             # Unified native Linux subfolder (Experimental)
+├── install.sh                     # Distro-aware installer (Debian/Ubuntu, Fedora, Arch, openSUSE)
+├── run_aura.sh                    # Symlink-safe & space-safe Wayland/XCB launcher
+├── aura.desktop                   # FreeDesktop application entry template
+├── verify_backend.py              # Real model-load & OpenVINO driver verification script
+├── requirements/                  # Linux Python deltas (pytesseract, optional OpenVINO)
+└── README.md                      # Linux quickstart & distro verification matrix
 ```
 
 Live Intel Radar and A.U.R.A. Chat are assembled in `ui/app_window.py` rather than dedicated files under `ui/tabs/`. Canonical tab order:

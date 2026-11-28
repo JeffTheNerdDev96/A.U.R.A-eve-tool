@@ -39,6 +39,7 @@ if _CORE_DIR not in sys.path:
     sys.path.insert(0, _CORE_DIR)
 
 from core.version import INSTALLER_EXE_NAME
+from core.paths import get_logs_dir
 
 # Bytecode caching is intentionally ENABLED.
 sys.dont_write_bytecode = False
@@ -60,7 +61,7 @@ if sys.version_info < (3, 12):
         f"Legacy versions (< 3.12) are not supported. Please run the {INSTALLER_EXE_NAME} installer."
     )
     try:
-        _log_dir = os.path.join(_SRC_ROOT, "logs")
+        _log_dir = get_logs_dir()
         os.makedirs(_log_dir, exist_ok=True)
         with open(os.path.join(_log_dir, "crash.log"), "a", encoding="utf-8") as _f:
             _f.write(
@@ -105,7 +106,7 @@ def _global_exception_handler(exc_type, exc_value, exc_traceback):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return
 
-    log_dir = os.path.join(_SRC_ROOT, "logs")
+    log_dir = get_logs_dir()
     os.makedirs(log_dir, exist_ok=True)
     crash_log = os.path.join(log_dir, "crash.log")
 

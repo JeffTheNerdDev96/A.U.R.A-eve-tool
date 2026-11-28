@@ -31,14 +31,21 @@ Supports:
       * Intel: Arc A-Series / Battlemage dGPUs, Iris Xe / UHD / Arc Core Ultra iGPUs
   - Multi-threaded CPU Vector Compute & Dynamic Multi-Compute Turbo Mesh
 """
+import glob
 import os
+import platform
+import shutil
 import sys
 import json
 import importlib.util
 import subprocess
 import psutil
-import winreg
-from typing import Any
+from typing import Any, Dict, List, Tuple
+
+if sys.platform == "win32":
+    import winreg
+else:
+    winreg = None  # type: ignore[assignment]
 from core.config import config
 from core.paths import get_app_root
 from core.error_handler import AURAErrorCode, log_diagnostic_error, log_soft_failure
@@ -166,6 +173,101 @@ def _probe_openvino_devices(timeout_sec: float = 5.0) -> tuple[list[str], str | 
     return [str(d) for d in devices], None
 
 
+def _get_linux_cpu_model() -> str:
+    """Reads processor model name from /proc/cpuinfo or platform.processor() on Linux."""
+    try:
+        if os.path.isfile("/proc/cpuinfo"):
+            with open("/proc/cpuinfo", "r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if "model name" in line:
+                        parts = line.split(":", 1)
+                        if len(parts) == 2 and parts[1].strip():
+                            return parts[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or "Host CPU"
+
+
+def _probe_linux_hardware() -> Tuple[List[Dict[str, Any]], bool, bool]:
+    """Probes NVIDIA, AMD, and Intel GPUs + Intel/AMD NPUs on Linux via nvidia-smi, lspci, and sysfs."""
+    gpus: List[Dict[str, Any]] = []
+    has_intel_npu = False
+    has_amd_npu = False
+
+    def _add_gpu(device_name: str, vendor: str, is_dgpu: bool, backend: str) -> None:
+        if not any(g["device_name"].lower() == device_name.lower() for g in gpus):
+            gpus.append({
+                "device_name": device_name,
+                "vendor": vendor,
+                "type": "dGPU" if is_dgpu else "iGPU",
+                "backend": backend,
+            })
+
+    # 1. nvidia-smi for exact NVIDIA GPU names
+    if shutil.which("nvidia-smi"):
+        try:
+            res = subprocess.run(
+                ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                capture_output=True, text=True, timeout=3.0,
+            )
+            if res.returncode == 0 and res.stdout:
+                for line in res.stdout.strip().splitlines():
+                    name = line.strip()
+                    if name:
+                        _add_gpu(name, "NVIDIA", True, "NVIDIA CUDA / Vulkan")
+        except Exception as exc:
+            log_soft_failure("HardwareDetector._probe_linux_hardware nvidia-smi", exc)
+
+    # 2. lspci for GPUs and Intel/AMD NPUs
+    if shutil.which("lspci"):
+        try:
+            res = subprocess.run(["lspci", "-nn"], capture_output=True, text=True, timeout=3.0)
+            if res.returncode == 0 and res.stdout:
+                for line in res.stdout.strip().splitlines():
+                    low = line.lower()
+                    if (
+                        "8086:7d1d" in low
+                        or "8086:ad1d" in low
+                        or "8086:643e" in low
+                        or ("intel" in low and any(k in low for k in ("vpu", "npu", "ai boost")))
+                    ):
+                        has_intel_npu = True
+                    if ("amd" in low or "advanced micro devices" in low) and any(k in low for k in ("ipu", "xdna", "npu")):
+                        has_amd_npu = True
+                    if any(k in low for k in ("vga compatible controller", "3d controller", "display controller")):
+                        desc = line.split(":", 2)[-1].strip()
+                        if "nvidia" in low:
+                            _add_gpu(desc, "NVIDIA", True, "NVIDIA CUDA / Vulkan")
+                        elif any(k in low for k in ("amd", "advanced micro devices", "radeon")):
+                            is_igpu = any(k in low for k in ("integrated", "apu", "vega", "680m", "780m", "890m"))
+                            _add_gpu(desc, "AMD", not is_igpu, "Mesa RADV / Vulkan")
+                        elif "intel" in low:
+                            is_dgpu = any(k in low for k in ("arc", "battlemage", "dg1", "dg2"))
+                            _add_gpu(desc, "Intel", is_dgpu, "Mesa ANV / Vulkan / OpenVINO")
+        except Exception as exc:
+            log_soft_failure("HardwareDetector._probe_linux_hardware lspci", exc)
+
+    # 3. sysfs fallback if neither nvidia-smi nor lspci found a GPU
+    if not gpus:
+        for cdir in sorted(glob.glob("/sys/class/drm/card[0-9]")):
+            vendor_file = os.path.join(cdir, "device", "vendor")
+            if not os.path.isfile(vendor_file):
+                continue
+            try:
+                with open(vendor_file, "r", encoding="utf-8") as vf:
+                    vendor_hex = vf.read().strip().lower()
+                if "0x10de" in vendor_hex:
+                    _add_gpu("NVIDIA Graphics Controller", "NVIDIA", True, "NVIDIA CUDA / Vulkan")
+                elif "0x1002" in vendor_hex:
+                    _add_gpu("AMD Graphics Controller", "AMD", True, "Mesa RADV / Vulkan")
+                elif "0x8086" in vendor_hex:
+                    _add_gpu("Intel Graphics Controller", "Intel", False, "Mesa ANV / Vulkan")
+            except OSError:
+                continue
+
+    return gpus, has_intel_npu, has_amd_npu
+
+
 class HardwareDetector:
     """
     Discovers and classifies available compute hardware units on the host machine.
@@ -196,13 +298,16 @@ class HardwareDetector:
     ) -> DeviceMap:
         # 1. CPU Detection
         cpu_name = "Host CPU"
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
-                val, _ = winreg.QueryValueEx(k, "ProcessorNameString")
-                if val:
-                    cpu_name = val.strip()
-        except (OSError, FileNotFoundError) as exc:
-            log_soft_failure("HardwareDetector.scan_devices CPU registry", exc)
+        if sys.platform == "win32" and winreg is not None:
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                    val, _ = winreg.QueryValueEx(k, "ProcessorNameString")
+                    if val:
+                        cpu_name = val.strip()
+            except (OSError, FileNotFoundError) as exc:
+                log_soft_failure("HardwareDetector.scan_devices CPU registry", exc)
+        else:
+            cpu_name = _get_linux_cpu_model()
 
         phys_cores = _PHYS_CORES
         logical_threads = _LOGICAL_CORES
@@ -273,129 +378,150 @@ class HardwareDetector:
                         "backend": f"OpenVINO ({dev})"
                     })
 
-        # 3. Hardware Registry & PnP Scan for Intel NPU & AMD Ryzen AI NPU
-        try:
-            key_path = r"SYSTEM\CurrentControlSet\Enum\PCI"
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as pci_key:
-                num_subkeys, _, _ = winreg.QueryInfoKey(pci_key)
-                for i in range(num_subkeys):
-                    sub_name = winreg.EnumKey(pci_key, i)
-                    sub_lower = sub_name.lower()
-                    dev_path = rf"{key_path}\{sub_name}"
-                    try:
-                        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, dev_path) as dev_key:
-                            instances, _, _ = winreg.QueryInfoKey(dev_key)
-                            for j in range(instances):
-                                inst_name = winreg.EnumKey(dev_key, j)
-                                inst_path = rf"{dev_path}\{inst_name}"
-                                try:
-                                    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, inst_path) as inst_key:
-                                        try:
-                                            desc, _ = winreg.QueryValueEx(inst_key, "DeviceDesc")
-                                            if ";" in desc:
-                                                desc = desc.split(";")[-1]
-                                        except (OSError, FileNotFoundError) as exc:
-                                            log_soft_failure("HardwareDetector.scan_devices PCI DeviceDesc", exc)
-                                            desc = ""
-                                        
-                                        desc_lower = desc.lower()
+        # 3 & 4. OS-specific GPU & NPU Enumeration
+        if sys.platform != "win32" or winreg is None:
+            linux_gpus, has_intel_npu, has_amd_npu = _probe_linux_hardware()
+            for lg in linux_gpus:
+                if not any(g["device_name"].lower() == lg["device_name"].lower() for g in devices["gpus"]):
+                    devices["gpus"].append(lg)
+            if has_intel_npu and not openvino_npu_found and config.enable_intel_npu and not devices["npu"]["available"]:
+                devices["npu"]["available"] = True
+                devices["npu"]["vendor"] = "Intel"
+                devices["npu"]["device_name"] = "Intel(R) AI Boost NPU"
+                devices["npu"]["backend"] = "Intel NPU Driver (Level Zero)"
+                devices["npu"]["is_intel"] = True
+                devices["npu"]["is_amd"] = False
+            elif has_amd_npu and config.enable_amd_npu and not devices["npu"]["available"]:
+                devices["npu"]["available"] = True
+                devices["npu"]["vendor"] = "AMD"
+                devices["npu"]["device_name"] = "AMD Ryzen AI (XDNA NPU)"
+                devices["npu"]["backend"] = "AMD Ryzen AI (XDNA)"
+                devices["npu"]["is_amd"] = True
+                devices["npu"]["is_intel"] = False
+        else:
+            # 3. Hardware Registry & PnP Scan for Intel NPU & AMD Ryzen AI NPU
+            try:
+                key_path = r"SYSTEM\CurrentControlSet\Enum\PCI"
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key_path) as pci_key:
+                    num_subkeys, _, _ = winreg.QueryInfoKey(pci_key)
+                    for i in range(num_subkeys):
+                        sub_name = winreg.EnumKey(pci_key, i)
+                        sub_lower = sub_name.lower()
+                        dev_path = rf"{key_path}\{sub_name}"
+                        try:
+                            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, dev_path) as dev_key:
+                                instances, _, _ = winreg.QueryInfoKey(dev_key)
+                                for j in range(instances):
+                                    inst_name = winreg.EnumKey(dev_key, j)
+                                    inst_path = rf"{dev_path}\{inst_name}"
+                                    try:
+                                        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, inst_path) as inst_key:
+                                            try:
+                                                desc, _ = winreg.QueryValueEx(inst_key, "DeviceDesc")
+                                                if ";" in desc:
+                                                    desc = desc.split(";")[-1]
+                                            except (OSError, FileNotFoundError) as exc:
+                                                log_soft_failure("HardwareDetector.scan_devices PCI DeviceDesc", exc)
+                                                desc = ""
 
-                                        # AMD Ryzen AI NPU only (do not treat every VEN_1022 GPU as an NPU)
-                                        is_amd_pci = any(
-                                            k in sub_lower
-                                            for k in ["1022&dev_1502", "1022&dev_17f0", "1022&dev_17f1", "1022&dev_14e4"]
-                                        )
-                                        is_amd_name = any(
-                                            k in desc_lower
-                                            for k in ["amd ipu", "amd npu", "ryzen ai", "xdna", "amd ai engine", "npu compute device"]
-                                        )
-                                        
-                                        if (is_amd_pci or is_amd_name) and config.enable_amd_npu and not devices["npu"]["available"]:
-                                            devices["npu"]["available"] = True
-                                            devices["npu"]["vendor"] = "AMD"
-                                            devices["npu"]["device_name"] = desc if desc else "AMD Ryzen AI (XDNA NPU)"
-                                            devices["npu"]["backend"] = "AMD Ryzen AI (XDNA / DirectML)"
-                                            devices["npu"]["is_amd"] = True
-                                            devices["npu"]["is_intel"] = False
+                                            desc_lower = desc.lower()
 
-                                        # Intel NPU Check (Fallback if OpenVINO didn't enumerate it)
-                                        elif not openvino_npu_found and config.enable_intel_npu and not devices["npu"]["available"]:
-                                            is_intel_pci = any(k in sub_lower for k in ["8086&dev_7d1d", "8086&dev_ad1d", "8086&dev_643e", "intel_npu", "intel_ipu"])
-                                            is_intel_name = any(k in desc_lower for k in ["ai boost", "intel npu", "intel neural", "intel ipu"])
-                                            if is_intel_pci or is_intel_name:
+                                            # AMD Ryzen AI NPU only (do not treat every VEN_1022 GPU as an NPU)
+                                            is_amd_pci = any(
+                                                k in sub_lower
+                                                for k in ["1022&dev_1502", "1022&dev_17f0", "1022&dev_17f1", "1022&dev_14e4"]
+                                            )
+                                            is_amd_name = any(
+                                                k in desc_lower
+                                                for k in ["amd ipu", "amd npu", "ryzen ai", "xdna", "amd ai engine", "npu compute device"]
+                                            )
+
+                                            if (is_amd_pci or is_amd_name) and config.enable_amd_npu and not devices["npu"]["available"]:
                                                 devices["npu"]["available"] = True
-                                                devices["npu"]["vendor"] = "Intel"
-                                                devices["npu"]["device_name"] = desc if desc else "Intel(R) AI Boost NPU"
-                                                devices["npu"]["backend"] = "Intel NPU Driver (Level Zero)"
-                                                devices["npu"]["is_intel"] = True
-                                                devices["npu"]["is_amd"] = False
+                                                devices["npu"]["vendor"] = "AMD"
+                                                devices["npu"]["device_name"] = desc if desc else "AMD Ryzen AI (XDNA NPU)"
+                                                devices["npu"]["backend"] = "AMD Ryzen AI (XDNA / DirectML)"
+                                                devices["npu"]["is_amd"] = True
+                                                devices["npu"]["is_intel"] = False
+
+                                            # Intel NPU Check (Fallback if OpenVINO didn't enumerate it)
+                                            elif not openvino_npu_found and config.enable_intel_npu and not devices["npu"]["available"]:
+                                                is_intel_pci = any(k in sub_lower for k in ["8086&dev_7d1d", "8086&dev_ad1d", "8086&dev_643e", "intel_npu", "intel_ipu"])
+                                                is_intel_name = any(k in desc_lower for k in ["ai boost", "intel npu", "intel neural", "intel ipu"])
+                                                if is_intel_pci or is_intel_name:
+                                                    devices["npu"]["available"] = True
+                                                    devices["npu"]["vendor"] = "Intel"
+                                                    devices["npu"]["device_name"] = desc if desc else "Intel(R) AI Boost NPU"
+                                                    devices["npu"]["backend"] = "Intel NPU Driver (Level Zero)"
+                                                    devices["npu"]["is_intel"] = True
+                                                    devices["npu"]["is_amd"] = False
+                                    except (OSError, FileNotFoundError) as exc:
+                                        log_soft_failure("HardwareDetector.scan_devices PCI instance", exc)
+                        except (OSError, FileNotFoundError) as exc:
+                            log_soft_failure("HardwareDetector.scan_devices PCI class enum", exc)
+            except Exception as exc:
+                log_diagnostic_error(
+                    AURAErrorCode.ERR_2004_REGISTRY_PROBE_ERROR,
+                    exc,
+                    "HardwareDetector.scan_devices PCI registry probe",
+                )
+
+            # 4. Comprehensive Windows Display Adapter Enumeration (All NVIDIA, AMD, and Intel GPUs)
+            try:
+                g_key = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, g_key) as class_key:
+                    num_subkeys, _, _ = winreg.QueryInfoKey(class_key)
+                    for i in range(num_subkeys):
+                        sub_name = winreg.EnumKey(class_key, i)
+                        if not sub_name.isdigit():
+                            continue
+                        dev_path = rf"{g_key}\{sub_name}"
+                        try:
+                            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, dev_path) as dev_key:
+                                try:
+                                    name, _ = winreg.QueryValueEx(dev_key, "DriverDesc")
                                 except (OSError, FileNotFoundError) as exc:
-                                    log_soft_failure("HardwareDetector.scan_devices PCI instance", exc)
-                    except (OSError, FileNotFoundError) as exc:
-                        log_soft_failure("HardwareDetector.scan_devices PCI class enum", exc)
-        except Exception as exc:
-            log_diagnostic_error(
-                AURAErrorCode.ERR_2004_REGISTRY_PROBE_ERROR,
-                exc,
-                "HardwareDetector.scan_devices PCI registry probe",
-            )
+                                    log_soft_failure("HardwareDetector.scan_devices display DriverDesc", exc)
+                                    name = ""
 
-        # 4. Comprehensive Windows Display Adapter Enumeration (All NVIDIA, AMD, and Intel GPUs)
-        try:
-            g_key = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, g_key) as class_key:
-                num_subkeys, _, _ = winreg.QueryInfoKey(class_key)
-                for i in range(num_subkeys):
-                    sub_name = winreg.EnumKey(class_key, i)
-                    if not sub_name.isdigit():
-                        continue
-                    dev_path = rf"{g_key}\{sub_name}"
-                    try:
-                        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, dev_path) as dev_key:
-                            try:
-                                name, _ = winreg.QueryValueEx(dev_key, "DriverDesc")
-                            except (OSError, FileNotFoundError) as exc:
-                                log_soft_failure("HardwareDetector.scan_devices display DriverDesc", exc)
-                                name = ""
-                            
-                            if name and "basic" not in name.lower() and "remote" not in name.lower():
-                                name_lower = name.lower()
-                                
-                                # Identify Vendor & Type
-                                if any(k in name_lower for k in ["nvidia", "geforce", "quadro", "rtx", "gtx", "titan", "tesla", "ada"]):
-                                    vendor = "NVIDIA"
-                                    is_dgpu = True
-                                elif any(k in name_lower for k in ["amd", "radeon"]):
-                                    vendor = "AMD"
-                                    is_dgpu = any(k in name_lower for k in ["rx ", "xt", "pro ", "radeon vii", "firepro", "vega 56", "vega 64", "rx5", "rx6", "rx7", "rx8", "w6", "w7"])
-                                    if any(k in name_lower for k in ["680m", "780m", "890m", "graphics", "integrated", "mobile"]):
-                                        if not any(k in name_lower for k in ["xt", "rx", "pro", "dedicated"]):
+                                if name and "basic" not in name.lower() and "remote" not in name.lower():
+                                    name_lower = name.lower()
+
+                                    # Identify Vendor & Type
+                                    if any(k in name_lower for k in ["nvidia", "geforce", "quadro", "rtx", "gtx", "titan", "tesla", "ada"]):
+                                        vendor = "NVIDIA"
+                                        is_dgpu = True
+                                    elif any(k in name_lower for k in ["amd", "radeon"]):
+                                        vendor = "AMD"
+                                        is_dgpu = any(k in name_lower for k in ["rx ", "xt", "pro ", "radeon vii", "firepro", "vega 56", "vega 64", "rx5", "rx6", "rx7", "rx8", "w6", "w7"])
+                                        if any(k in name_lower for k in ["680m", "780m", "890m", "graphics", "integrated", "mobile"]):
+                                            if not any(k in name_lower for k in ["xt", "rx", "pro", "dedicated"]):
+                                                is_dgpu = False
+                                    elif "intel" in name_lower:
+                                        vendor = "Intel"
+                                        is_dgpu = any(k in name_lower for k in ["arc", "battlemage", "a770", "a750", "a580", "a380", "a310", "b580", "b570", "b560", "dg1", "dg2"])
+                                        if any(k in name_lower for k in ["iris", "uhd", "hd graphics"]):
                                             is_dgpu = False
-                                elif "intel" in name_lower:
-                                    vendor = "Intel"
-                                    is_dgpu = any(k in name_lower for k in ["arc", "battlemage", "a770", "a750", "a580", "a380", "a310", "b580", "b570", "b560", "dg1", "dg2"])
-                                    if any(k in name_lower for k in ["iris", "uhd", "hd graphics"]):
+                                    else:
+                                        vendor = "Generic"
                                         is_dgpu = False
-                                else:
-                                    vendor = "Generic"
-                                    is_dgpu = False
 
-                                # Deduplicate
-                                if not any(g["device_name"].lower() == name.lower() for g in devices["gpus"]):
-                                    devices["gpus"].append({
-                                        "device_name": name,
-                                        "vendor": vendor,
-                                        "type": "dGPU" if is_dgpu else "iGPU",
-                                        "backend": f"{vendor} Hardware Acceleration (DirectML / Vulkan / OpenVINO)"
-                                    })
-                    except (OSError, FileNotFoundError) as exc:
-                        log_soft_failure("HardwareDetector.scan_devices display adapter subkey", exc)
-        except Exception as exc:
-            log_diagnostic_error(
-                AURAErrorCode.ERR_2004_REGISTRY_PROBE_ERROR,
-                exc,
-                "HardwareDetector.scan_devices display adapter probe",
-            )
+                                    # Deduplicate
+                                    if not any(g["device_name"].lower() == name.lower() for g in devices["gpus"]):
+                                        devices["gpus"].append({
+                                            "device_name": name,
+                                            "vendor": vendor,
+                                            "type": "dGPU" if is_dgpu else "iGPU",
+                                            "backend": f"{vendor} Hardware Acceleration (DirectML / Vulkan / OpenVINO)"
+                                        })
+                        except (OSError, FileNotFoundError) as exc:
+                            log_soft_failure("HardwareDetector.scan_devices display adapter subkey", exc)
+            except Exception as exc:
+                log_diagnostic_error(
+                    AURAErrorCode.ERR_2004_REGISTRY_PROBE_ERROR,
+                    exc,
+                    "HardwareDetector.scan_devices display adapter probe",
+                )
 
         # 5. Set Primary GPU (Prioritize Dedicated GPU over Integrated GPU)
         if devices["gpus"]:

@@ -34,12 +34,14 @@ Please complete the checklist below:
   - [ ] Windows 10 (64-bit)
   - [ ] Fedora Linux (39 / 40 / 41)
   - [ ] Ubuntu / Debian Linux (22.04 / 24.04 LTS)
-  - [ ] Arch Linux / Other Linux
+  - [ ] Arch Linux
+  - [ ] openSUSE Linux (Tumbleweed / Leap)
+  - [ ] Other Linux
 - **A.U.R.A. Release**: `[e.g., v1.0-beta]`
 - **Installation Method**:
   - [ ] Windows Installer (`AURA_Setup_v1.0-beta.exe` — when released)
   - [ ] Steam Proton 11+ / Wine Layer (Windows build on Linux)
-  - [ ] Linux Standalone Bundle (see [Linux edition](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux))
+  - [ ] Native Linux Unified Installer (`linux/install.sh` — Debian/Ubuntu, Fedora, Arch, openSUSE)
   - [ ] Source / Developer Checkout (`run.bat` or `app.py`)
 - **Hardware Acceleration Profile**:
   - [ ] NVIDIA CUDA (Dedicated GPU)

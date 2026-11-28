@@ -1,0 +1,7 @@
+# Enforce LF line endings on POSIX shell scripts and FreeDesktop entries
+*.sh text eol=lf
+*.desktop text eol=lf
+
+# Enforce CRLF on Windows batch scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf

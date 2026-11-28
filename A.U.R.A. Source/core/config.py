@@ -107,5 +107,14 @@ class AppConfig:
             "Do not recommend ECM or sensor jammers. Avoid repetition."
         )
 
+    @property
+    def desktop_alerts_enabled(self) -> bool:
+        """Cross-platform alias synchronized with legacy windows_alerts_enabled."""
+        return bool(self.windows_alerts_enabled)
+
+    @desktop_alerts_enabled.setter
+    def desktop_alerts_enabled(self, value: bool) -> None:
+        self.windows_alerts_enabled = bool(value)
+
 
 config = AppConfig()

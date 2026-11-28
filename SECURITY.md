@@ -11,7 +11,8 @@
 
 | Version | Supported | Status / Notes | Python Runtime | Architecture |
 | :--- | :--- | :--- | :--- | :--- |
-| **`v1.0-beta`** | **Yes** | **Active / Sole Supported Beta Release** (Feature-complete 100% No-ESI 11-tab suite, refreshed 2026 SDE/market/faction modules, Microsoft Phi-4 Mini local copilot, Proton 11+ support) | Python 3.12+ | 64-bit AMD64 |
+| **`v1.0-beta`** | **Yes** | **Active / Sole Supported Python Beta Release** (100% No-ESI 11-tab suite, unified Windows/Proton + Experimental Linux codebase, refreshed 2026 SDE/market/faction modules, Microsoft Phi-4 Mini local copilot) | Python 3.12+ | 64-bit AMD64 |
+| **[Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array)** | **Yes** | **Active Companion Edition (Rust — No AI / No LLM)** — Rust rewrite based on this repository, without AI or LLM integration | Native Rust | 64-bit |
 | **`v0.7.1-alpha.6`** | **No** | **Deprecated & Unsupported** (Superseded by v1.0-beta) | Python 3.12+ | 64-bit AMD64 |
 | **`v0.7.1-alpha.5`** | **No** | **Deprecated & Unsupported** (Superseded by v0.7.1-alpha.6) | Python 3.12+ | 64-bit AMD64 |
 | **`v0.7.1-alpha.4`** | **No** | **Deprecated & Unsupported** (Superseded by v0.7.1-alpha.5) | Python 3.12+ | 64-bit AMD64 |

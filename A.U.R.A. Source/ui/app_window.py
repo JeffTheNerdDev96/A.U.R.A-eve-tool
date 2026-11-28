@@ -568,8 +568,9 @@ class CreditsDialog(QDialog):
             — real-time CPU, RAM, GPU, and process telemetry.</li>
             <li><a href="https://python-pillow.org" style="{link}">Pillow</a>
             — multimodal screenshot resizing, format conversion, and image preprocessing (Alex Clark &amp; Pillow Contributors).</li>
-            <li><a href="https://pypi.org/project/winocr/" style="{link}">winocr</a>
-            — Windows.Media.Ocr ctypes wrapper (winocr contributors).</li>
+            <li><a href="https://pypi.org/project/winocr/" style="{link}">winocr</a> /
+            <a href="https://github.com/madmaze/pytesseract" style="{link}">pytesseract &amp; Tesseract OCR</a>
+            — local optical character recognition (Windows.Media.Ocr on Windows; Tesseract OCR on Linux).</li>
             <li><a href="https://github.com/py-pdf/pypdf" style="{link}">pypdf</a> — tactical PDF briefing document ingestion (py-pdf team).</li>
             <li><a href="https://github.com/python-openxml/python-docx" style="{link}">python-docx</a> — Microsoft Word document ingestion (Steve Canny).</li>
             <li><a href="https://openpyxl.readthedocs.io" style="{link}">openpyxl</a> — tactical spreadsheet (.xlsx) data ingestion (Eric Gazoni, Charlie Clark).</li>

@@ -309,8 +309,72 @@ def configure_frozen_qt_paths() -> List[str]:
     return diagnostics
 
 
+def configure_linux_display_server() -> str:
+    """Configure Qt6 display server on Linux (native Wayland with XCB fallback)."""
+    session_type = os.environ.get("XDG_SESSION_TYPE", "").lower()
+    wayland_display = os.environ.get("WAYLAND_DISPLAY", "")
+    if session_type == "wayland" or wayland_display:
+        os.environ.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+        return os.environ["QT_QPA_PLATFORM"]
+    os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
+    return os.environ["QT_QPA_PLATFORM"]
+
+
+def _find_pyqt6_plugin_dirs_posix() -> List[str]:
+    """Find candidate PyQt6 plugin directories on POSIX / Linux hosts."""
+    candidates: List[str] = []
+    for prefix in (sys.prefix, sys.base_prefix):
+        py_ver = f"python{sys.version_info.major}.{sys.version_info.minor}"
+        candidates.append(os.path.join(prefix, "lib", py_ver, "site-packages", "PyQt6", "Qt6", "plugins"))
+        candidates.append(os.path.join(prefix, "lib", "site-packages", "PyQt6", "Qt6", "plugins"))
+    try:
+        user_site = site.getusersitepackages()
+        if isinstance(user_site, str):
+            candidates.append(os.path.join(user_site, "PyQt6", "Qt6", "plugins"))
+    except Exception:
+        pass
+    candidates.extend([
+        "/usr/lib/x86_64-linux-gnu/qt6/plugins",
+        "/usr/lib64/qt6/plugins",
+        "/usr/lib/qt6/plugins",
+    ])
+    return [c for c in candidates if os.path.isdir(c)]
+
+
+def configure_qt_plugin_paths() -> Optional[str]:
+    """Configure Qt6 platform and plugin paths on POSIX / Linux hosts."""
+    configure_linux_display_server()
+    os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "1")
+    os.environ.setdefault("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
+    plugin_dirs = _find_pyqt6_plugin_dirs_posix()
+    if not plugin_dirs:
+        return None
+    primary = plugin_dirs[0]
+    existing = os.environ.get("QT_PLUGIN_PATH", "")
+    if existing:
+        if primary not in existing.split(os.pathsep):
+            os.environ["QT_PLUGIN_PATH"] = f"{primary}{os.pathsep}{existing}"
+    else:
+        os.environ["QT_PLUGIN_PATH"] = primary
+    platforms_dir = os.path.join(primary, "platforms")
+    if os.path.isdir(platforms_dir):
+        os.environ.setdefault("QT_QPA_PLATFORM_PLUGIN_PATH", platforms_dir)
+    return primary
+
+
+def bootstrap_qt_runtime() -> None:
+    """Canonical cross-platform entrypoint to bootstrap Qt6 before importing PyQt6."""
+    configure_qt_paths()
+
+
 def configure_qt_paths() -> None:
-    """Add PyQt6 Qt6 bin/plugins to DLL search path and PATH (venv installs only)."""
+    """Configure PyQt6 DLL/plugin paths on Windows/Proton or Wayland/XCB plugin paths on Linux."""
+    if sys.platform != "win32":
+        configure_linux_display_server()
+        if not getattr(sys, "frozen", False):
+            configure_qt_plugin_paths()
+        return
+
     if getattr(sys, "frozen", False):
         configure_frozen_qt_paths()
         return

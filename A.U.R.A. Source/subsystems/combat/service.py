@@ -98,9 +98,17 @@ class CombatSubsystem(BaseSubsystem):
             return dict(self._active_ewar)
 
     def initialize(self) -> bool:
-        """Find the EVE gamelogs directory if available."""
+        """Find the EVE gamelogs directory if available (Windows, Steam/Proton, Flatpak, Lutris, or Wine)."""
         if not self._custom_log_dir:
-            docs = os.path.join(os.environ.get("USERPROFILE", ""), "Documents", "EVE", "logs", "Gamelogs")
+            try:
+                from subsystems.intel.monitor import find_default_chatlog_dir, find_default_gamelog_dir
+                candidate = find_default_gamelog_dir(find_default_chatlog_dir())
+                if candidate and os.path.isdir(candidate):
+                    self._custom_log_dir = candidate
+            except Exception:
+                pass
+        if not self._custom_log_dir:
+            docs = os.path.join(os.path.expanduser("~"), "Documents", "EVE", "logs", "Gamelogs")
             if os.path.isdir(docs):
                 self._custom_log_dir = docs
         return True

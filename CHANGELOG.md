@@ -33,7 +33,19 @@ Active development beta branch (Feature-Complete Offline All-in-One Suite, Dynam
   - Added full enhanced null-sec and wormhole ore variants (`Pure/Pristine Jaspet`, `Vivid/Radiant Hemorphite`, `Vitric/Glazed Hedbergite`, `Iridescent/Prismatic Gneiss`, `Onyx/Obsidian Ochre`, `Bright/Gleaming Spodumain`, `Sharp/Crystalline Crokite`, `Triclinic/Monoclinic Bistot`, `Crimson/Prime Arkonor`, `Magma/Vitreous Mercoxit`), PLEX/Skill Injector baselines, and expanded faction price-tier matching (`Domination`, `Thukker`, `Sisters`, `Veles`, `Syndicate`, `Synchronizer`).
 - **Expanded Fitting Lab Module Catalog (`core/eve_modules_data.py`):**
   - Added 65 new canonical Dogma modules (604 total): Empire & Pirate Faction tank/propulsion/weapon-upgrade/tackle/cap-warfare modules (`Imperial Navy`, `Federation Navy`, `Caldari Navy`, `Republic Fleet`, `Domination`, `Dark Blood`, `True Sansha`, `Shadow Serpentis`, `Dread Guristas`, `Thukker`, `Veles`), Deadspace A/C/X-Type modules (`Pithum`, `Gist`, `Gistum`, `Corpum`, `Corpus`, `Centus`, `Coreli`, `Corelum`), EDENCOM Vorton Projectors & Tuning Systems, Revenant Deathless Breacher Pod Launchers, and Fractured Skies Empire & Pirate **Synchronizer Rigs**.
-- **Platform Focus:** Primary beta target is Windows and Steam Proton 11+ (source launch). Standalone installer (`AURA_Setup_v1.0-beta.exe`) is deferred until explicitly built; native Linux edition porting follows.
+- **Platform Focus:** Primary verified beta target is Windows and Steam Proton 11+ (source launch). Standalone installer (`AURA_Setup_v1.0-beta.exe`) is deferred until explicitly built.
+
+### Added — Unified Cross-Platform Linux Support (`linux/`, *Experimental*)
+
+- **Single Shared Codebase:** Unified all 12 platform-sensitive Python modules (`core/paths.py`, `core/config.py`, `entry/app.py`, `bootstrap/`, `hardware/detector.py`, `subsystems/ai/engine.py`, `subsystems/ai/ingestion.py`, `subsystems/combat/service.py`, `subsystems/voip_mumble/runtime.py`, `ui/app_window.py`) behind clean `sys.platform` guards so Windows, Steam Proton, and native Linux run from one `A.U.R.A. Source/` tree.
+- **Unified Distro Installer (`linux/install.sh`):** Supports **Debian/Ubuntu**, **Fedora**, **Arch**, and **openSUSE** (*Experimental* until verified on real hardware):
+  - Detects immutable/atomic distros (SteamOS, Bazzite, Silverblue/Kinoite, Universal Blue, MicroOS) before `ID_LIKE` fallback and exits with Steam Proton / Distrobox guidance.
+  - Installs Qt6 XCB cursor (`libxcb-cursor0` / `xcb-util-cursor`), GPU-specific Vulkan ICDs (`vulkan-radeon`/`vulkan-intel` on Arch, `libvulkan_radeon`/`libvulkan_intel` on openSUSE, `mesa-vulkan-drivers` on Debian/Ubuntu/Fedora), `libopus`, and Tesseract OCR.
+  - Handles Python `< 3.12` and `>= 3.14` via `uv venv --python 3.12 --seed` (prompting before installing `uv` if absent).
+  - Enforces `llama-cpp-python>=0.3.36` with host CUDA version matching and automatic CMake/C++ source-build fallback; includes optional `--openvino` with live `GPU`/`NPU` driver verification.
+  - Prompts (`[Y/n]`) to download Microsoft Phi-4 Mini GGUF (~2.5 GB, `--with-model` / `--no-model`).
+- **Launcher, Desktop Entry & Verification:** Added symlink-safe & space-safe `linux/run_aura.sh` (`readlink -f`), clean `linux/aura.desktop`, `linux/verify_backend.py` (real model-load smoke test), shared `A.U.R.A. Source/requirements/requirements-base.txt`, and `.gitattributes` (enforcing LF on `*.sh` and `*.desktop`).
+- **Documentation Alignment:** Removed legacy references to the separate Linux repo across docs/templates and documented **[Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array)** as the other active supported edition (Rust implementation based on this repo, without AI / without LLM integration).
 
 ### Fixed — Pre-Beta Debug Pass
 

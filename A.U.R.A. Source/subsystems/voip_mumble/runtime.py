@@ -68,9 +68,14 @@ def ensure_opus_dll_path() -> str | None:
 
 
 def is_opus_available() -> bool:
-    """True when opus.dll exists and ctypes can resolve the 'opus' library."""
+    """True when a usable Opus codec library can be resolved on the host."""
     if sys.platform != "win32":
-        return False
+        # POSIX (Linux): rely on system libopus (Debian/Ubuntu 'libopus0', Fedora/Arch/openSUSE 'opus'/'libopus0').
+        try:
+            from ctypes.util import find_library
+            return find_library("opus") is not None
+        except Exception:
+            return False
     dll_path = os.path.join(get_voip_runtime_dir(), "opus.dll")
     if not (os.path.isfile(dll_path) and os.path.getsize(dll_path) > 1024):
         return False
