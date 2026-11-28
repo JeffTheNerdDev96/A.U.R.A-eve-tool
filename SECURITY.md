@@ -5,13 +5,14 @@
 > [!CAUTION]
 > **ALL PREVIOUS ALPHA RELEASES ARE DEPRECATED & UNSUPPORTED**
 >
-> All earlier development builds and alpha releases — including **v0.6.x**, **v0.5.x**, **v0.4.x**, **v0.3.x**, **v0.2.x**, and **v0.1.x** — are officially **deprecated and unsupported**.
+> All earlier alpha releases — including **v0.7.x**, **v0.6.x**, **v0.5.x**, **v0.4.x**, **v0.3.x**, **v0.2.x**, and **v0.1.x** — are officially **deprecated and unsupported**.
 >
-> **Version `v0.7.1-alpha.6` is the sole actively supported release.** All users and testers must upgrade to **`v0.7.1-alpha.6`** to receive security patches, bug fixes, and active maintenance.
+> **Version `v1.0-beta` is the sole actively supported release.** All users and testers must upgrade to **`v1.0-beta`** to receive security patches, bug fixes, and active maintenance.
 
 | Version | Supported | Status / Notes | Python Runtime | Architecture |
 | :--- | :--- | :--- | :--- | :--- |
-| **`v0.7.1-alpha.6`** | **Yes** | **Active / Sole Supported Release** (100% No-ESI, Combat HUD, Unified Utilities, EventBus-wired tabs, Adversarial Hardening) | Python 3.12+ | 64-bit AMD64 |
+| **`v1.0-beta`** | **Yes** | **Active / Sole Supported Beta Release** (Feature-complete 100% No-ESI 11-tab suite, refreshed 2026 SDE/market/faction modules, Microsoft Phi-4 Mini local copilot, Proton 11+ support) | Python 3.12+ | 64-bit AMD64 |
+| **`v0.7.1-alpha.6`** | **No** | **Deprecated & Unsupported** (Superseded by v1.0-beta) | Python 3.12+ | 64-bit AMD64 |
 | **`v0.7.1-alpha.5`** | **No** | **Deprecated & Unsupported** (Superseded by v0.7.1-alpha.6) | Python 3.12+ | 64-bit AMD64 |
 | **`v0.7.1-alpha.4`** | **No** | **Deprecated & Unsupported** (Superseded by v0.7.1-alpha.5) | Python 3.12+ | 64-bit AMD64 |
 | **`v0.7.1-alpha.3`** | **No** | **Deprecated & Unsupported** (Superseded by v0.7.1-alpha.4) | Python 3.12+ | 64-bit AMD64 |

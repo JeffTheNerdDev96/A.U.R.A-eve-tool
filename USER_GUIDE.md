@@ -1,7 +1,7 @@
-# Adaptive Underworld Recon Array (A.U.R.A.) — v0.7.1-alpha.6 — User Guide
+# Adaptive Underworld Recon Array (A.U.R.A.) — v1.0-beta — User Guide
 
 **Adaptive Underworld Recon Array (A.U.R.A.)**  
-*v0.7.1-alpha.6*  
+*v1.0-beta*  
 *Angel Cartel Cybernetics Division — by JeffTheNerdDev96*
 
 Not affiliated with or endorsed by CCP Games / Fenris Creations. EVE Online is a trademark of CCP / Fenris Creations.
@@ -43,7 +43,7 @@ A.U.R.A. is an **offline-first Windows companion** for EVE Online (Linux/Proton 
 ## 2. Window Chrome & Controls
 
 - **Top Bar:** Current system (with security status & region once known), piloted hull grounding, context memory allocation, **Purge** action, live hardware status badge (Online / Standby), and **Credits**.
-- **Tab Strip:** `Live Intel Radar` → `D-Scan` → `Composition` → `Map` → `Anokis` → `Fitting` → `XMPP` → `VOIP` → `A.U.R.A. Chat`.
+- **Tab Strip:** `Live Intel Radar` → `Combat & Threat HUD` → `D-Scan` → `Composition` → `Map` → `Anokis` → `Utilities` → `Fitting` → `XMPP` → `VOIP` → `A.U.R.A. Chat`.
 - **Footer:** Angel Cartel brand mark, author attribution, GitHub repository link, and issue reporting.
 - **System Tray:** Minimize-to-tray capability with optional Windows threat notifications.
 
@@ -75,7 +75,6 @@ Tails local EVE log files, classifies incoming intel lines with heuristic regex 
 ---
 
 ## 4. D-Scan
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Directional Scan Analyzer](docs/assets/dscan-tool-v0.5.0-alpha.1.png "Hostile Directional Scan (D-Scan) Analysis")
 
@@ -116,7 +115,6 @@ Interactive stargate neighborhood bubble centered on your current solar system.
 ---
 
 ## 7. Anokis (Wormhole Chain & Signature Tracker)
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Anokis Wormhole Chain & Signature Tracker](docs/assets/wh-tool-v0.5.0-alpha.1.png "Anokis Wormhole Chain Topology & Cosmic Signature Manager")
 
@@ -142,7 +140,7 @@ Dedicated tactical management tab for Anoikis J-space exploration, chain mapping
 
 ![Fitting Lab](docs/assets/fitting-tool-v0.5.0-alpha.1.png "Visual In-Game Fitting Lab & Dogma Attribute Engine")
 
-Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by an exact EVE Online Dogma mathematical engine (`subsystems/fitting/dogma.py`) and a canonical database of over 530 T1, T2, compact, and faction modules alongside 339 exact ship hulls.
+Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by an exact EVE Online Dogma mathematical engine (`subsystems/fitting/dogma.py`) and a canonical database of over 600 T1, T2, Meta, Deadspace, Faction, EDENCOM Vorton, Breacher Pod, and Fractured Skies Synchronizer Rig modules alongside 339 exact ship hulls.
 
 ### Dogma Engine & Calculation Accuracy
 
@@ -173,7 +171,6 @@ Full-featured in-game style fitting client and tactical combat doctrine evaluato
 ---
 
 ## 9. XMPP (Alliance Tactical Messaging & Fleet Pings)
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Alliance XMPP Tactical Messaging](docs/assets/xmpp-tool-v0.5.0-alpha.1.png "Alliance XMPP Tactical Messaging & Fleet Broadcast Pings")
 
@@ -207,7 +204,6 @@ Dedicated out-of-game tactical communications tab (`subsystems/xmpp_chat`) for m
 ---
 
 ## 10. VOIP (Alliance Voice Comms)
-## EXPERIMENTAL/IN DEV FEATURE
 
 Built-in Mumble voice client (`subsystems/voip_mumble`) for alliance fleet comms — connect to your alliance's Mumble server, join voice channels, and coordinate with hold-to-talk voice from inside A.U.R.A.
 
@@ -245,12 +241,11 @@ Voice requires the Opus codec DLL. If `voip_runtime/opus.dll` is missing, run `t
 
 ---
 
-## 11. A.U.R.A. Chat (Local Neural Core)
-## EXPERIMENTAL/IN DEV FEATURE
+## 11. A.U.R.A. Chat (Microsoft Phi-4 Mini Local Copilot)
 
 ![A.U.R.A. Chat Neural Core](docs/assets/chat-tool-v0.5.0-alpha.1.png "A.U.R.A. Chat Local Neural Assistant & OCR Console")
 
-Local tactical AI assistant running quantized GGUF weights via `llama.cpp`. The bundled runtime is **Phi-4 Mini (Q4_K_M)**; a custom tactical fine-tune is planned and is **not** the default loaded model.
+Local EVE Online tactical copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** running locally via `llama.cpp`. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is prompted specifically as an offline New Eden copilot grounded in local SDE dossiers and live session telemetry.
 
 - **Onboard Reasoning:** Ask questions about New Eden ship mechanics, damage types, module interactions, and combat tactics.
 - **Live Telemetry Snapshot:** Each prompt can include current system, active fit header, Anokis chain summary, and top radar threats so briefings stay grounded in the session.
@@ -262,7 +257,7 @@ Local tactical AI assistant running quantized GGUF weights via `llama.cpp`. The 
 
 ## 12. Hardware Profiles & Installation
 
-A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/requirements/`:
+A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/bat scripts for install/`:
 
 | Script | Target Hardware Architecture |
 |---|---|
@@ -276,7 +271,7 @@ A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/
 | `install_intel_npu.bat` | Intel NPU (AI Boost Level Zero Coprocessor) |
 | `install_cpu.bat` | Standard Multi-Core CPU (SIMD AVX2 / AVX-512 Vector Mesh) |
 
-Launch the application via `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`) in the repository or through the standalone package `AURA_Setup_v0.7.1-alpha.6.exe`.
+Launch the application via `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`) in the repository. The standalone installer (`AURA_Setup_v1.0-beta.exe`) is delayed for the initial beta release; Windows and Steam Proton 11+ source launches are the primary beta distribution targets.
 
 ---
 
@@ -322,7 +317,7 @@ All diagnostic errors are logged to `logs/crash.log`:
 
 Native Linux packaging lives in a **separate repository**: [A.U.R.A.-eve-tool-linux](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux). This Windows tree can still be run under **Valve Proton**, GE-Proton, Proton Experimental, or a standard Wine prefix.
 
-1. **Standalone Installation:** Run `AURA_Setup_v0.7.1-alpha.6.exe` via Proton, or copy the application folder to your Linux drive.
+1. **Proton / Windows Setup:** Run via `scripts/run.bat` (or `AURA_Setup_v1.0-beta.exe` once the standalone installer is released), or copy the application folder to your Linux drive.
 2. **Add Non-Steam Game:** In Steam, click **Add a Non-Steam Game** and point at the installed Windows executable (or `scripts/run.bat` / `scripts/Launch_A.U.R.A_Debug.bat` from a source checkout). Prefer the Linux edition repo when you want a native launcher.
 3. **Compatibility:** Under shortcut Properties → **Compatibility** → select **Proton 11** or Proton Experimental.
 4. **Chatlog Auto-Discovery:** Steam installations auto-discover the EVE Online log directory under:

@@ -1,7 +1,7 @@
 # Credits & Acknowledgements
 
 **Adaptive Underworld Recon Array (A.U.R.A.)**  
-Angel Cartel Cybernetics Division | Product Version: `v0.7.1-alpha.6`  
+Angel Cartel Cybernetics Division | Product Version: `v1.0-beta`  
 Author & Lead Maintainer: **JeffTheNerdDev96**
 
 A.U.R.A. is an unofficial, fan-made tactical companion for EVE Online. It exists thanks to the open-source community, game data contributors, hardware architects, and third-party developer ecosystem listed below.
@@ -55,12 +55,11 @@ A.U.R.A. synthesizes and unifies core concepts from the most trusted tools in th
 
 ## 4. Neural Model & Local Inference Stack
 
-A.U.R.A. operates completely offline using locally quantized large language models. The **bundled runtime default** is Microsoft **Phi-4 Mini Instruct** quantized as **Q4_K_M GGUF**. A custom tactical fine-tune is credited below as **planned**, not as the model loaded at startup.
+A.U.R.A. operates completely offline using a locally quantized large language model. The **sole supported local model** for `v1.0-beta` is **Microsoft Phi-4 Mini Instruct** quantized as **Q4_K_M GGUF**, prompted as a local EVE Online tactical copilot companion. No custom fine-tuned model is distributed at this time.
 
 | Project | Author / Maintainer | Role in A.U.R.A. |
 | :--- | :--- | :--- |
-| **[Microsoft Phi-4 Mini Instruct](https://huggingface.co/microsoft/Phi-4-mini-instruct)** | Microsoft Research | Bundled 3.8B multilingual reasoning model (Q4_K_M GGUF runtime default) |
-| **[AURA-Eve-Tactical-Instruct-3.8B](https://huggingface.co/JeffTheNerdDev96/AURA-Eve-Tactical-Instruct-3.8B)** | JeffTheNerdDev96 | Planned fine-tuned tactical weights for New Eden doctrine and combat analysis (not the current default) |
+| **[Microsoft Phi-4 Mini Instruct](https://huggingface.co/microsoft/Phi-4-mini-instruct)** | Microsoft Research | Local 3.8B support model (`Q4_K_M` GGUF) powering A.U.R.A.'s offline EVE Online copilot companion |
 | **[llama.cpp](https://github.com/ggerganov/llama.cpp)** | Georgi Gerganov & contributors | Core GGUF tensor runtime, SIMD AVX2/AVX-512 vector math, and `Q4_K_M` quantization |
 | **[llama-cpp-python](https://github.com/abetlen/llama-cpp-python)** | Andrei Betlen & contributors | Python C-FFI / ctypes bindings for streaming local inference and GPU layer offloading |
 | **[Hugging Face Hub](https://huggingface.co)** | Hugging Face Inc. | Model hosting and weight distribution infrastructure |

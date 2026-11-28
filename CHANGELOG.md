@@ -15,9 +15,37 @@ Because this process depends on script results, model findings, user feedback, a
 ---
 
 
+## [v1.0-beta] — 2026-11-28 *(In Development — `v1.0-beta` Branch)*
+
+Active development beta branch (Feature-Complete Offline All-in-One Suite, Dynamic Versioning, Refreshed 2026 SDE/Market/Faction Module Catalog, Microsoft Phi-4 Mini Copilot Refinement, Pre-Beta Debug Pass).
+
+### Changed
+
+- **Beta Promotion (`v1.0-beta`):** Bumped canonical product version from `v0.7.1-alpha.6` to `v1.0-beta` in `A.U.R.A. Source/core/version.py` (`VERSION`, `__version__`, `APP_VERSION`) on the dedicated `v1.0-beta` branch (not merged to `main`; standalone installer deferred).
+- **Dynamic Versioning & Housekeeping:**
+  - Updated `A.U.R.A. Source/scripts/run.bat` and `A.U.R.A. Source/bat scripts for install/_bootstrap_venv.bat` to read `VERSION` dynamically from `core/version.py` rather than hardcoding release tags.
+  - Removed hardcoded release version stamps from Python module docstrings across `core/`, `entry/`, `subsystems/`, `ui/tabs/`, and `.gitignore` so `core/version.py` acts as the single source of truth.
+  - Updated `tools/version_info.py` (`parse_version_tuple`) to parse both 2-part (`v1.0-beta`) and 3-part (`v1.0.0-beta.1`) version strings cleanly.
+  - Converted version and market price unit tests to validate dynamic consistency invariants against `core/version.py` and `core/eve_market_data.py`.
+- **Microsoft Phi-4 Mini Local Copilot:** Updated `core/config.py` (`model_display_name`, `aura_system_prompt`), in-app Credits modal, and all documentation (`README.md`, `USER_GUIDE.md`, `DEVELOPER.md`, `SECURITY.md`, `CREDITS.md`, `LEGAL.md`) to highlight **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** as the sole supported local EVE Online copilot companion (no custom fine-tuned model released at this time) and graduated the 11-tab feature set out of alpha experimental banners.
+- **Refreshed 2026 Offline Market Pricing & Ore Reprocessing (`core/eve_market_data.py`):**
+  - Updated Jita 4-4 offline mineral baselines (`Tritanium` through `Morphite`) and recalculated all raw ore prices to match 2026 mineral parity.
+  - Added full enhanced null-sec and wormhole ore variants (`Pure/Pristine Jaspet`, `Vivid/Radiant Hemorphite`, `Vitric/Glazed Hedbergite`, `Iridescent/Prismatic Gneiss`, `Onyx/Obsidian Ochre`, `Bright/Gleaming Spodumain`, `Sharp/Crystalline Crokite`, `Triclinic/Monoclinic Bistot`, `Crimson/Prime Arkonor`, `Magma/Vitreous Mercoxit`), PLEX/Skill Injector baselines, and expanded faction price-tier matching (`Domination`, `Thukker`, `Sisters`, `Veles`, `Syndicate`, `Synchronizer`).
+- **Expanded Fitting Lab Module Catalog (`core/eve_modules_data.py`):**
+  - Added 65 new canonical Dogma modules (604 total): Empire & Pirate Faction tank/propulsion/weapon-upgrade/tackle/cap-warfare modules (`Imperial Navy`, `Federation Navy`, `Caldari Navy`, `Republic Fleet`, `Domination`, `Dark Blood`, `True Sansha`, `Shadow Serpentis`, `Dread Guristas`, `Thukker`, `Veles`), Deadspace A/C/X-Type modules (`Pithum`, `Gist`, `Gistum`, `Corpum`, `Corpus`, `Centus`, `Coreli`, `Corelum`), EDENCOM Vorton Projectors & Tuning Systems, Revenant Deathless Breacher Pod Launchers, and Fractured Skies Empire & Pirate **Synchronizer Rigs**.
+- **Platform Focus:** Primary beta target is Windows and Steam Proton 11+ (source launch). Standalone installer (`AURA_Setup_v1.0-beta.exe`) is deferred until explicitly built; native Linux edition porting follows.
+
+### Fixed — Pre-Beta Debug Pass
+
+- **Breacher Pod launcher hardpoint bypass (`subsystems/fitting/stats.py`):** Added `"breacher pod launcher"` to `_LAUNCHER_KEYWORDS` so `is_launcher_module()` properly enforces ship launcher hardpoint limits.
+- **Vorton Tuning System false turret classification (`subsystems/fitting/stats.py`):** Excluded `"tuning system"` and `"radiation sink"` from `is_turret_module()` so low-slot damage enhancers (`Vorton Tuning System II`, `Veles Entropic Radiation Sink`) are not miscounted as high-slot turret hardpoints.
+- **Faction Co-Processor CPU bonus (`core/eve_modules_data.py`):** Added missing `'cpu_bonus_pct': 0.115` to `Dread Guristas Co-Processor` so Dogma resource calculations apply its +11.5% unpenalized CPU output bonus.
+- **Deadspace Shield Booster size schema (`core/eve_modules_data.py`):** Normalized `Gist X-Type X-Large Shield Booster` size field to `'Large'` to match canonical SDE slot-size schema (`Small`/`Medium`/`Large`/`Capital`/`None`).
+- **Unused import hygiene (`subsystems/intel/monitor.py`):** Removed leftover `import glob` from the earlier `os.scandir` migration so production source passes `tools/audit_imports.py` with zero warnings.
+
 ## [v0.7.1-alpha.6] — 2026-10-16
 
-Active release (Patch Release — Version Bump to v0.7.1-alpha.6 + Adversarial Correctness Audit).
+Patch Release — Version Bump to v0.7.1-alpha.6 + Adversarial Correctness Audit (Superseded by v1.0-beta).
 
 ### Changed
 

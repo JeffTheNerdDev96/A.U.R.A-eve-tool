@@ -25,7 +25,6 @@ Watches Chatlogs for intel pings and Local + Gamelogs for current system.
 """
 from __future__ import annotations
 
-import glob
 import heapq
 import os
 import re

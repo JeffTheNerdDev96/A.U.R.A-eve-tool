@@ -23,6 +23,10 @@ rem Shared venv bootstrap for hardware setup bats. Sets PYTHON_EXE for the calle
 
 set "BAT_DIR=%~dp0"
 set "SOURCE_DIR=%~dp0.."
+set "AURA_VERSION=v1.0-beta"
+for /f "tokens=2 delims==" %%A in ('findstr /r "^VERSION *= *" "%SOURCE_DIR%\core\version.py" 2^>nul') do (
+    for /f "tokens=1 delims= " %%B in ("%%~A") do set "AURA_VERSION=%%~B"
+)
 set "REQ_DIR=%SOURCE_DIR%\requirements\"
 set "PYTHON_EXE=%REQ_DIR%venv\Scripts\python.exe"
 set "RUNTIME_PY=%SOURCE_DIR%\runtime\python.exe"
@@ -51,7 +55,7 @@ if %ERRORLEVEL% EQU 0 goto :AFTER_CREATE
 python "%PY_CHECK%" 2>nul
 if %ERRORLEVEL% NEQ 0 (
     echo [X] Error: Python 3.12+ is required. Found an unsupported Python version.
-    echo [!] Please install Python 3.12 64-bit from python.org or run AURA_Setup_v0.7.1-alpha.6.exe.
+    echo [!] Please install Python 3.12 64-bit from python.org or run AURA_Setup_%AURA_VERSION%.exe.
     exit /b 1
 )
 python -m venv "%REQ_DIR%venv"

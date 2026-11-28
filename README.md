@@ -1,6 +1,6 @@
 # Adaptive Underworld Recon Array (A.U.R.A.)
 
-**v0.7.1-alpha.6** — unofficial New Eden tactical companion. Designed with a 100% No-ESI, offline-first architecture: A.U.R.A. operates with local neural reasoning, local log tailing, clipboard parsing, and offline SDE Dogma datasets, with optional opt-in network connectivity for Alliance XMPP communications and Mumble voice comms. No cloud telemetry. Zero ESI calls.
+**v1.0-beta** — unofficial New Eden all-in-one tactical companion. Designed with a 100% No-ESI, offline-first architecture: A.U.R.A. operates with local log tailing, clipboard parsing, offline SDE Dogma & market datasets, and a local **Microsoft Phi-4 Mini** EVE Online copilot companion, with optional opt-in network connectivity for Alliance XMPP communications and Mumble voice comms. No cloud telemetry. Zero ESI calls.
 
 **EVE Online**, the **EVE logo**, and related marks are trademarks of **Fenris Creations** (FC Games / formerly CCP Games / CCP hf). All rights are reserved worldwide. All other trademarks are the property of their respective owners. EVE Online, the EVE logo, and all associated logos, designs, artwork, screenshots, character models, hulls, storylines, world lore, and game mechanics are the intellectual property of Fenris Creations.
 
@@ -36,7 +36,7 @@ A.U.R.A. organizes its tactical suite into eleven specialized desktop tabs:
    * *Security Notice:* XMPP credentials exist strictly in volatile memory for the active session and are **never saved to disk or configuration files**.
 10. **VOIP** — Built-in Mumble client for alliance voice comms (`voip_mumble`). Channel tree with double-click join, hold-to-talk push-to-talk, server-synced mute/deafen, microphone and speaker device selection with live level meters, 48 kHz Opus voice, channel text chat, and Ask A.U.R.A. channel-transcript briefings.  
    * *Security Notice:* Mumble credentials are ephemeral — volatile memory only, wiped on disconnect, **never saved to disk**. Self-signed community servers require an explicit per-session opt-in.
-11. **A.U.R.A. Chat** *(EXPERIMENTAL)* — Local GGUF neural reasoning core powered by `llama.cpp`. Serves as an onboard tactical assistant for combat briefings, live telemetry snapshots, document parsing, and screenshot OCR. The installer bundles **Phi-4 Mini (4-bit Q4_K_M)** for local execution. A custom tactical fine-tune (`AURA-Eve-Tactical-Instruct-3.8B`) is planned and is **not** the runtime default.
+11. **A.U.R.A. Chat** — Local EVE Online copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** via `llama.cpp`. Runs entirely on your local system (CPU, NVIDIA CUDA, AMD Vulkan, or Intel/AMD NPU coprocessors) for tactical briefings, live telemetry snapshots, fitting/D-Scan reviews, document parsing, and screenshot OCR. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is the sole supported local copilot model.
 
 User operations: [USER_GUIDE.md](USER_GUIDE.md). Code internals & architecture: [DEVELOPER.md](DEVELOPER.md). Security & privacy policy: [SECURITY.md](SECURITY.md). Legal terms & disclaimers: [LEGAL.md](LEGAL.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -85,7 +85,7 @@ cd A.U.R.A-eve-tool
 1. `A.U.R.A. Source/bat scripts for install/install_auto.bat` (or a named hardware script in that folder).
 2. `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`)
 
-Standalone: `AURA_Setup_v0.7.1-alpha.6.exe` (multi-system installer with clean upstream provisioning).
+Standalone installer: `AURA_Setup_v1.0-beta.exe` *(delayed for the initial beta — run from source or via Steam Proton 11+ using the scripts above)*.
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 

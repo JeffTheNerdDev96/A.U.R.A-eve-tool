@@ -620,8 +620,8 @@ _TURRET_KEYWORDS = (
 )
 _LAUNCHER_KEYWORDS = (
     "missile launcher", "rocket launcher", "torpedo launcher",
-    "bomb launcher", "rapid light", "heavy assault missile",
-    "heavy missile launcher", "cruise missile launcher",
+    "bomb launcher", "breacher pod launcher", "rapid light",
+    "heavy assault missile", "heavy missile launcher", "cruise missile launcher",
 )
 
 
@@ -630,7 +630,7 @@ def is_turret_module(name: str) -> bool:
     if not name:
         return False
     nl = name.lower()
-    if any(k in nl for k in ["crystal", "smartbomb", "salvager", "gas cloud"]):
+    if any(k in nl for k in ["crystal", "smartbomb", "salvager", "gas cloud", "tuning system", "radiation sink"]):
         return False
     if "mining laser" in nl:
         return True

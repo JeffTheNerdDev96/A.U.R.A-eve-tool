@@ -19,9 +19,9 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
-VERSION = "v0.7.1-alpha.6"
-__version__ = "0.7.1-alpha.6"
-APP_VERSION = "0.7.1-alpha.6"
+VERSION = "v1.0-beta"
+__version__ = "1.0-beta"
+APP_VERSION = "1.0-beta"
 PUBLISHER = "JeffTheNerdDev96"
 LICENSE = "GNU Affero General Public License v3.0 (AGPL-3.0)"
 COMPANY_URL = "https://github.com/JeffTheNerdDev96/A.U.R.A-eve-tool"
