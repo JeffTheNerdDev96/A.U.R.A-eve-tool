@@ -86,11 +86,13 @@ class CombatSubsystem(BaseSubsystem):
 
     @property
     def total_incoming_damage(self) -> int:
-        return self._total_incoming_damage
+        with self._lock:
+            return self._total_incoming_damage
 
     @property
     def total_outgoing_damage(self) -> int:
-        return self._total_outgoing_damage
+        with self._lock:
+            return self._total_outgoing_damage
 
     @property
     def active_ewar(self) -> Dict[tuple[str, str], EWARAction]:
@@ -450,8 +452,9 @@ class CombatSubsystem(BaseSubsystem):
                                 self._file_positions.pop(old_p, None)
                                 self._file_encodings.pop(old_p, None)
                                 self._partial_buffers.pop(old_p, None)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    from core.error_handler import log_soft_failure
+                    log_soft_failure("CombatSubsystem._tail_worker.scan", exc)
 
             if not active_files:
                 self._stop_event.wait(2.0)
@@ -462,7 +465,8 @@ class CombatSubsystem(BaseSubsystem):
                 if self._stop_event.is_set():
                     break
                 try:
-                    if not os.path.isfile(path):
+                    from core.input_safety import is_safe_log_file
+                    if not is_safe_log_file(self._custom_log_dir, path):
                         continue
                     current_size = os.path.getsize(path)
                     if path not in self._file_positions:
@@ -485,7 +489,7 @@ class CombatSubsystem(BaseSubsystem):
 
                     if current_size > last_pos:
                         had_data = True
-                        if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and current_size > 0):
+                        if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and last_pos < 16 and current_size > 0):
                             old_enc = self._file_encodings.get(path)
                             new_enc = self._detect_gamelog_encoding(path)
                             self._file_encodings[path] = new_enc
@@ -519,6 +523,9 @@ class CombatSubsystem(BaseSubsystem):
 
                         if "utf-16" in enc.lower() and (len(new_bytes) % 2) != 0:
                             new_bytes = new_bytes[:-1]
+                        elif enc.lower().startswith("utf-8"):
+                            from subsystems.intel.monitor import _trim_incomplete_utf8
+                            new_bytes = _trim_incomplete_utf8(new_bytes)
 
                         consumed = len(new_bytes)
                         self._file_positions[path] = last_pos + consumed
@@ -530,10 +537,10 @@ class CombatSubsystem(BaseSubsystem):
                             if not text.endswith(("\n", "\r")):
                                 lines = buffered.splitlines()
                                 if lines:
-                                    self._partial_buffers[path] = lines[-1]
+                                    self._partial_buffers[path] = lines[-1][-65536:]
                                     lines_to_feed = lines[:-1]
                                 else:
-                                    self._partial_buffers[path] = buffered
+                                    self._partial_buffers[path] = buffered[-65536:]
                                     lines_to_feed = []
                             else:
                                 self._partial_buffers[path] = ""
@@ -542,7 +549,9 @@ class CombatSubsystem(BaseSubsystem):
                             for line in lines_to_feed:
                                 self.feed_line(line)
 
-                except Exception:
+                except Exception as exc:
+                    from core.error_handler import log_soft_failure
+                    log_soft_failure(f"CombatSubsystem._tail_worker({path})", exc)
                     continue
 
             if not had_data:

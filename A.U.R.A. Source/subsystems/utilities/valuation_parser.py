@@ -112,7 +112,7 @@ class CargoValuationParser:
             return max(1, int(s)) if s.isdigit() else 1
         if "." in s:
             parts_dot = s.split(".")
-            if len(parts_dot) == 2 and len(parts_dot[1]) in (1, 2):
+            if len(parts_dot) == 2:
                 try:
                     return max(1, int(round(float(s))))
                 except ValueError:

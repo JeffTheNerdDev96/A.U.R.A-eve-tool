@@ -40,7 +40,9 @@ if %ERRORLEVEL% NEQ 0 goto :FINISH
 "%PYTHON_EXE%" -m pip install --no-deps --prefer-binary -r "%REQ_DIR%requirements-nodeps.txt"
 if %ERRORLEVEL% NEQ 0 goto :FINISH
 call "%SCRIPT_DIR%_install_llama_wheel.bat" cpu
+if %ERRORLEVEL% NEQ 0 goto :FINISH
 "%PYTHON_EXE%" "%REQ_DIR%write_hardware_profile.py" intel_npu --llama-wheel %AURA_LLAMA_WHEEL%
+if %ERRORLEVEL% NEQ 0 goto :FINISH
 "%PYTHON_EXE%" "%REQ_DIR%_check_drivers.py" --profiles intel_npu
 
 echo.

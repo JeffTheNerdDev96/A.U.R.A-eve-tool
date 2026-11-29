@@ -373,7 +373,6 @@ def module_load(name: str) -> Dict[str, Any]:
             pg = 0.0
         if "power diagnostic" in blob:
             pg_bonus = 20.0
-            cpu_bonus = 15.0
         shield_pct = 0.0
         armor_pct = 0.0
         if "core defense field extender" in blob or "cdfe" in blob:

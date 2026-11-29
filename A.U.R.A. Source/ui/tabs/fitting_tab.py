@@ -954,10 +954,9 @@ class FittingLabWidget(QWidget):
             warns.append("Calibration exceeded")
         info = self._current_hull_info() or {}
         highs = self._slot_names("high")
-        turret_kw = ("laser", "blaster", "rail", "autocannon", "artillery", "pulse", "beam", "disintegrator")
-        launcher_kw = ("missile", "rocket", "torpedo", "launcher", "bomb")
-        t_count = sum(1 for m in highs if any(k in m.lower() for k in turret_kw))
-        l_count = sum(1 for m in highs if any(k in m.lower() for k in launcher_kw))
+        from subsystems.fitting.stats import is_turret_module, is_launcher_module
+        t_count = sum(1 for m in highs if is_turret_module(m))
+        l_count = sum(1 for m in highs if is_launcher_module(m))
         tm = info.get("turret_hardpoints")
         lm = info.get("launcher_hardpoints")
         if tm is not None and t_count > int(tm):
@@ -1076,7 +1075,7 @@ class FittingLabWidget(QWidget):
                     return
                 try:
                     with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                        text = fh.read().strip()
+                        text = fh.read(1_048_576).strip()
                 except OSError as exc:
                     log_diagnostic_error(
                         AURAErrorCode.ERR_4003_CACHE_IO_ERROR,

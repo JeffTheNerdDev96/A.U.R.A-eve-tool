@@ -687,9 +687,6 @@ class UnifiedInferenceEngine:
         prompt = strip_control_chars(prompt or "")
         budget = config.max_llm_context_chars
 
-        if prompt.startswith("["):
-            return clamp_text(prompt, budget)
-
         safe_query = clamp_text(prompt, min(config.max_chat_chars, budget // 4))
         grounding = get_tactical_grounding(safe_query, attachments, piloted_ship=piloted_ship)
         

@@ -31,6 +31,7 @@ for /f "tokens=2 delims==" %%A in ('findstr /r "^VERSION *= *" "%SOURCE_DIR%\cor
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 set PYTHONDONTWRITEBYTECODE=1
+set PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 title Adaptive Underworld Recon Array (A.U.R.A.) - %AURA_VERSION%
 
 cls

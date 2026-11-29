@@ -38,7 +38,7 @@ A.U.R.A. organizes its tactical suite into eleven specialized desktop tabs:
    * *Security Notice:* XMPP credentials exist strictly in volatile memory for the active session and are **never saved to disk or configuration files**.
 10. **VOIP** — Built-in Mumble client for alliance voice comms (`voip_mumble`). Channel tree with double-click join, hold-to-talk push-to-talk, server-synced mute/deafen, microphone and speaker device selection with live level meters, 48 kHz Opus voice, channel text chat, and Ask A.U.R.A. channel-transcript briefings.  
    * *Security Notice:* Mumble credentials are ephemeral — volatile memory only, wiped on disconnect, **never saved to disk**. Self-signed community servers require an explicit per-session opt-in.
-11. **A.U.R.A. Chat** — Local EVE Online copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** via `llama.cpp`. Runs entirely on your local system (CPU, NVIDIA CUDA, AMD Vulkan, or Intel/AMD NPU coprocessors) for tactical briefings, live telemetry snapshots, fitting/D-Scan reviews, document parsing, and screenshot OCR. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is the sole supported local copilot model.
+11. **A.U.R.A. Chat** — Local EVE Online copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** via `llama.cpp`. Runs entirely on your local system (**CPU, NVIDIA CUDA, or Vulkan** on AMD/Intel GPUs) for tactical briefings, live telemetry snapshots, fitting/D-Scan reviews, document parsing, and screenshot OCR. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is the sole supported local copilot model.
 
 User operations: [USER_GUIDE.md](USER_GUIDE.md). Code internals & architecture: [DEVELOPER.md](DEVELOPER.md). Security & privacy policy: [SECURITY.md](SECURITY.md). Legal terms & disclaimers: [LEGAL.md](LEGAL.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -70,7 +70,7 @@ Operations captions live in [USER_GUIDE.md](USER_GUIDE.md). Tab order matches th
 ## Offline-First Architecture
 
 A.U.R.A. is engineered so that it **can be used as an offline-only app**:
-* **Local Neural Inference:** Large language models run entirely locally via CPU, NVIDIA CUDA, AMD Vulkan, or Intel NPU coprocessors. Zero prompts or chat histories are sent to remote APIs.
+* **Local Neural Inference:** Microsoft Phi-4 Mini GGUF inference runs entirely locally via `llama.cpp` on CPU, NVIDIA CUDA, or Vulkan (AMD/Intel GPUs). Zero prompts or chat histories are sent to remote APIs.
 * **Offline SDE Database:** Solar systems, stargates, ship hulls, and dogma attributes are bundled locally in `eve_map.json` and `core/eve_data.py`.
 * **Passive Local Log Tailing:** Intel feeds read standard client text logs directly from disk.
 * **Opt-In External Connectivity:** Outbound network connections are strictly opt-in and restricted to user-configured Alliance XMPP servers and Mumble voice servers. If not configured, the app operates completely offline in closed local compute mode.
@@ -96,7 +96,7 @@ Standalone installer: `AURA_Setup_v1.0-beta.exe` *(delayed for the initial beta 
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 
-VOIP voice requires the Opus codec DLL. If voice is unavailable, run `tools/fetch_voip_runtime.py` to provision `voip_runtime/opus.dll` (text-only mode is unaffected).
+Mumble VOIP connections require the native Opus codec library (`A.U.R.A. Source/voip_runtime/opus.dll` on Windows, or system `libopus` installed via `./linux/install.sh` on Linux). Without it, Mumble connections cannot be initialized.
 
 ---
 
@@ -119,7 +119,7 @@ Adaptive Underworld Recon Array (A.U.R.A.) is free and open-source software dist
 
 **AI is intended to supplement, not replace, development and testing.**
 
-A.U.R.A. is an all-in-one tool with 11 major features and about 60,000 lines of custom code. As a solo developer, I use AI-assisted code review, edge-case testing, and validation together with custom debugging scripts and automated test suites to look for bugs, regressions, and performance issues.
+A.U.R.A. is an all-in-one tool with 11 major features and about 55,000 lines of custom code. As a solo developer, I use AI-assisted code review, edge-case testing, and validation together with custom debugging scripts and automated test suites to look for bugs, regressions, and performance issues.
 
 From v0.7.1-alpha.1 onward, each release includes an additional AI-assisted review. Suggested fixes and tests are checked in the source, reproduced, and run through the existing validation tools before they are applied.
 

@@ -89,8 +89,8 @@ class SurveyScannerParser:
             if not ore_name or ore_name.lower() in ("ore", "name", "type", "asteroid", "item"):
                 return None
 
-            units_str = parts[1].replace(",", "").replace(".", "").replace("units", "").replace(" ", "").replace("\u00a0", "").replace("\u202f", "").strip()
-            units = int(units_str) if units_str.isdigit() else 0
+            units_raw = parts[1].replace("units", "").strip()
+            units = int(round(parse_float_safe(units_raw))) if units_raw else 0
 
             clean_vol = parts[2].replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
             vol_m = re.search(r"([\d,.]+)", clean_vol)

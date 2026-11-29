@@ -35,9 +35,21 @@ set "PY_CHECK=%REQ_DIR%_check_py312.py"
 if exist "%PYTHON_EXE%" (
     "%PYTHON_EXE%" "%PY_CHECK%" >nul 2>nul
     if errorlevel 1 (
-        echo [!] Existing virtual environment is running an older Python version.
-        echo [!] Rebuilding virtual environment with Python 3.12...
-        rmdir /s /q "%REQ_DIR%venv"
+        echo [!] Existing virtual environment is running an unsupported Python version.
+        if not "%AURA_UNATTENDED%"=="1" (
+            set /p "REBUILD_VENV=Move existing venv to venv.bak and rebuild with Python 3.12? [Y/n]: "
+            if /i "%REBUILD_VENV%"=="n" (
+                echo [X] Aborted by user. Existing virtual environment preserved.
+                exit /b 1
+            )
+        )
+        echo [!] Backing up existing virtual environment to venv.bak...
+        if exist "%REQ_DIR%venv.bak" rmdir /s /q "%REQ_DIR%venv.bak"
+        move "%REQ_DIR%venv" "%REQ_DIR%venv.bak" >nul
+        if errorlevel 1 (
+            echo [X] Could not move existing venv (files may be in use). Close A.U.R.A. and retry.
+            exit /b 1
+        )
     )
 )
 

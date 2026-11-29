@@ -25,6 +25,8 @@ Angel Cartel EVE Online Tactical AI Assistant.
 """
 import sys
 import os
+# Ensure legacy pymumble protobuf descriptors work alongside protobuf 7.x regardless of import order (DEP-02)
+os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 import ctypes
 import traceback
 import time

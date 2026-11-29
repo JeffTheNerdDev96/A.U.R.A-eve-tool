@@ -237,7 +237,7 @@ Built-in Mumble voice client (`subsystems/voip_mumble`) for alliance fleet comms
 
 ### Voice Codec Runtime
 
-Voice requires the Opus codec DLL. If `voip_runtime/opus.dll` is missing, run `tools/fetch_voip_runtime.py` (downloads the pinned conda-forge `libopus` build) — the VOIP tab shows a banner and text-only mode until it is provisioned.
+Mumble VOIP connections require the native Opus codec library: place `opus.dll` in `A.U.R.A. Source/voip_runtime/` on Windows, or install your distro's `libopus` package (handled automatically by `./linux/install.sh` on Linux). If the Opus library is missing, the VOIP tab shows a notice and Mumble connections will not initialize until it is provided.
 
 ---
 
@@ -307,7 +307,7 @@ All diagnostic errors are logged to `logs/crash.log`:
 | **`AURA-ERR-7004`** | XMPP MUC Join Failed | Verify room JID syntax (e.g. `broadcasts@conference.domain.com`) and room permissions. |
 | **`AURA-ERR-8001`** | VOIP Connect Failed | Verify host/port and that the Mumble server is reachable; toggle 'Allow Self-Signed TLS' if using internal certs. |
 | **`AURA-ERR-8002`** | VOIP Auth Failed | Verify pilot name and server password with your alliance auth team. |
-| **`AURA-ERR-8003`** | VOIP Opus Codec Missing | Run `tools/fetch_voip_runtime.py` to provision `voip_runtime/opus.dll`, then restart A.U.R.A. |
+| **`AURA-ERR-8003`** | VOIP Opus Codec Missing | Place `opus.dll` in `A.U.R.A. Source/voip_runtime/` on Windows (or install system `libopus` on Linux), then restart A.U.R.A. |
 | **`AURA-ERR-8004`** | VOIP Audio Device Error | Check default microphone/speaker permissions and re-pick devices in the VOIP tab. |
 | **`AURA-ERR-8005`** | VOIP Channel Join Failed | Verify the channel path spelling (e.g. `Fleet 1 / Reserves`) and your channel access. |
 

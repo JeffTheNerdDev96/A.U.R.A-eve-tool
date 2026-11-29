@@ -598,7 +598,12 @@ class CombatLogParser:
         if not m:
             m = _RE_MINED_2.search(clean_body)
         if m:
-            units = max(1, int(round(parse_float_safe(m.group(1)))))
+            raw_units = m.group(1).strip().replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+            # EVE mined unit counts are always whole integers; European dot-thousands like "1.200" = 1200
+            if re.match(r"^\d{1,3}(?:\.\d{3})+$", raw_units):
+                units = max(1, int(raw_units.replace(".", "")))
+            else:
+                units = max(1, int(round(parse_float_safe(raw_units))))
             ore_name = m.group(2).strip()
             ore_lower = ore_name.lower()
             unit_vol = _ORE_VOLUMES.get(ore_lower)

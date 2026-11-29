@@ -10,4 +10,5 @@
 # Core Adaptive Underworld Recon Array (A.U.R.A.) Windows Requirements
 -r requirements-base.txt
 winocr>=0.0.15
-llama-cpp-python>=0.3.36
+# Note: llama-cpp-python>=0.3.36 is installed via _install_llama_wheel.bat or
+# select_hardware_profile.py from the matching CUDA / Vulkan / CPU wheel index (INS-02).

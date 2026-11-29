@@ -27,6 +27,8 @@ from __future__ import annotations
 import html
 import os
 import re
+import threading
+import time
 from typing import Any
 
 # Default caps (overridden by config at runtime where applicable)
@@ -73,23 +75,29 @@ def safe_display_text(text: str, max_chars: int = MAX_CHAT_CHARS) -> str:
     return clamp_text(strip_control_chars(text or ""), max_chars)
 
 
-_REALPATH_CACHE: dict[str, str] = {}
+_REALPATH_CACHE: dict[str, tuple[str, float]] = {}
 _REALPATH_CACHE_MAX = 512
+_REALPATH_CACHE_TTL_SEC = 5.0
+_REALPATH_LOCK = threading.Lock()
 
 
 def _cached_realpath(path: str) -> str:
     """
-    realpath() with a bounded memo.
+    Thread-safe realpath() with a bounded, short-TTL memo.
 
     LiveChatMonitor revalidates every tailed log file against every allowed root
-    on each 400 ms poll.
+    on each 400 ms poll; the 5s TTL prevents stale symlink resolution.
     """
-    resolved = _REALPATH_CACHE.get(path)
-    if resolved is None:
-        resolved = os.path.realpath(os.path.abspath(path))
+    now = time.monotonic()
+    with _REALPATH_LOCK:
+        entry = _REALPATH_CACHE.get(path)
+        if entry is not None and (now - entry[1]) < _REALPATH_CACHE_TTL_SEC:
+            return entry[0]
+    resolved = os.path.realpath(os.path.abspath(path))
+    with _REALPATH_LOCK:
         if len(_REALPATH_CACHE) >= _REALPATH_CACHE_MAX:
             _REALPATH_CACHE.clear()
-        _REALPATH_CACHE[path] = resolved
+        _REALPATH_CACHE[path] = (resolved, now)
     return resolved
 
 
@@ -120,9 +128,17 @@ def is_safe_log_file(base_dir: str, filepath: str) -> bool:
         return False
 
 
+_CHATML_TOKEN_RE = re.compile(r"<\|[^|\r\n]{1,40}\|>")
+
+
 def wrap_untrusted(label: str, content: str, max_chars: int | None = None) -> str:
-    """Delimit untrusted content for LLM prompts."""
+    """Delimit untrusted content for LLM prompts, neutralizing delimiter breakouts and ChatML tokens."""
     body = strip_control_chars(content or "")
+    # Neutralize ChatML / special control tokens (e.g. <|im_start|>, <|im_end|>, <|system|>)
+    body = _CHATML_TOKEN_RE.sub("[redacted-token]", body)
+    # Neutralize any embedded closing/opening tags for this delimiter label
+    safe_label = re.escape(label)
+    body = re.sub(rf"\[/?{safe_label}\]", f"(/{label})", body, flags=re.IGNORECASE)
     if max_chars is not None:
         body = clamp_text(body, max_chars)
     return f"[{label}]\n{body}\n[/{label}]"
@@ -154,7 +170,9 @@ def parse_float_safe(val_str: Any) -> float:
             s = s.replace(",", "")
     elif "." in s:
         parts = s.split(".")
-        if len(parts) > 2 or (len(parts) == 2 and len(parts[1]) == 3 and len(parts[0]) <= 3 and parts[0].lstrip("-+0") != ""):
+        # Only treat dots as thousands separators when multi-group (e.g. "1.250.000").
+        # Single-dot values like "1.250" or "1.500" are standard English decimal floats (COR-01).
+        if len(parts) > 2:
             s = s.replace(".", "")
     try:
         return float(s)

@@ -715,7 +715,7 @@ class XMPPTabWidget(QWidget):
 
         title_icon = "📢" if self.is_groupchat else "💬"
         clean_title = item.text(0).split(" (")[0]
-        self.stream_title_lbl.setText(f"📡 <b>Stream: {title_icon} {clean_title}</b>")
+        self.stream_title_lbl.setText(f"📡 <b>Stream: {title_icon} {escape_html(clean_title)}</b>")
 
         if self.is_groupchat:
             self.comp_edit.setPlaceholderText(f"Compose message to channel {clean_title}... (Enter to send)")
@@ -805,7 +805,9 @@ class XMPPTabWidget(QWidget):
             self._unread_counts[target_jid.lower()] = 0
             self._update_unread_badge_in_place(target_jid)
             pilot_name = target_jid.split("@", 1)[0]
-            self.stream_title_lbl.setText(f"📡 <b>Stream: 💬 Pilot: {pilot_name} ({target_jid})</b>")
+            self.stream_title_lbl.setText(
+                f"📡 <b>Stream: 💬 Pilot: {escape_html(pilot_name)} ({escape_html(target_jid)})</b>"
+            )
             self.comp_edit.setPlaceholderText(f"Compose direct message to {pilot_name}... (Enter to send)")
             self._load_conversation_history()
         elif scheme in ("http", "https"):

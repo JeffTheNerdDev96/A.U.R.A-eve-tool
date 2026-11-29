@@ -38,10 +38,9 @@ _DLL_DIR_HANDLES: list = []
 
 
 def get_voip_runtime_dir() -> str:
-    """Absolute path of the VOIP native runtime directory."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    source_dir = os.path.dirname(os.path.dirname(here))
-    return os.path.join(source_dir, "voip_runtime")
+    """Absolute path of the VOIP native runtime directory (frozen-safe via core.paths)."""
+    from core.paths import get_app_root
+    return os.path.join(get_app_root(), "voip_runtime")
 
 
 def ensure_opus_dll_path() -> str | None:

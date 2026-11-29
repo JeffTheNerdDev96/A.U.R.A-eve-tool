@@ -73,8 +73,8 @@ Heterogeneous hardware acceleration enables high-throughput token streaming acro
 
 | Stack / Engine | Provider / Vendor | Target Architecture in A.U.R.A. |
 | :--- | :--- | :--- |
-| **[Intel OpenVINO Toolkit](https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html)** | Intel Corporation | Intel NPU (AI Boost Level Zero) and Intel Arc / Iris Xe GPU compute pipelines |
-| **[ONNX Runtime DirectML](https://onnxruntime.ai)** | Microsoft & AMD | AMD Ryzen AI NPU (XDNA) and DirectML neural acceleration |
+| **[Intel OpenVINO Toolkit](https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html)** | Intel Corporation | Optional Intel NPU / GPU device detection & runtime tooling *(Phi-4 Mini GGUF inference runs via `llama.cpp` CPU/CUDA/Vulkan)* |
+| **[ONNX Runtime DirectML](https://onnxruntime.ai)** | Microsoft & AMD | Optional AMD Ryzen AI NPU / DirectML device tooling *(Phi-4 Mini GGUF inference runs via `llama.cpp` CPU/CUDA/Vulkan)* |
 | **[NVIDIA CUDA Toolkit](https://developer.nvidia.com/cuda-toolkit)** | NVIDIA Corporation | Dedicated GeForce / RTX / Quadro GPU VRAM layer offloading (CUDA 12.4+) |
 | **[Khronos Vulkan 1.3](https://www.khronos.org/vulkan/)** | Khronos Group & LunarG | Cross-vendor GPU compute shader pipeline for AMD Radeon, Intel Arc, and integrated APUs |
 | **[Microsoft Windows Media OCR](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr)** | Microsoft Corporation | Hardware-accelerated local optical character recognition for screenshot and killmail parsing |

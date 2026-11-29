@@ -361,39 +361,62 @@ for cand in python3.12 python3.13 python3; do
     fi
 done
 
-if [ -n "${SELECTED_PY}" ]; then
-    echo "[+] Using host Python: ${SELECTED_PY} ($("${SELECTED_PY}" --version 2>&1))"
-    "${SELECTED_PY}" -m venv "${VENV_DIR}"
-else
-    SYS_PY_VER="$(python3 --version 2>&1 || echo 'not found')"
-    echo "[!] Host python3 (${SYS_PY_VER}) is outside the tested Python 3.12–3.13 range."
-    echo "    A.U.R.A. requires Python 3.12+ and prebuilt wheels are best supported on Python 3.12."
-
-    UV_BIN="$(command -v uv || true)"
-    if [ -z "${UV_BIN}" ] && [ -x "${HOME}/.local/bin/uv" ]; then
-        UV_BIN="${HOME}/.local/bin/uv"
+if [ -d "${VENV_DIR}" ]; then
+    if [ -x "${VENV_DIR}/bin/python" ] && py_minor_ok "${VENV_DIR}/bin/python"; then
+        echo "[+] Reusing existing compatible virtual environment at ${VENV_DIR}"
+    else
+        echo "[!] Existing virtual environment at ${VENV_DIR} is broken or outside Python 3.12-3.13."
+        VENV_BAK="${VENV_DIR}.bak.$(date +%Y%m%d%H%M%S)"
+        echo "[!] Moving incompatible venv to ${VENV_BAK} before creating a fresh environment..."
+        mv "${VENV_DIR}" "${VENV_BAK}"
     fi
+fi
 
-    if [ -z "${UV_BIN}" ]; then
-        if [ "${ALLOW_UV_INSTALL}" -eq 0 ]; then
-            read -r -p "Install 'uv' (https://astral.sh/uv) to provision an isolated Python 3.12 venv? [y/N]: " uv_ans
-            case "${uv_ans:-n}" in
-                [Yy]|[Yy][Ee][Ss]) ALLOW_UV_INSTALL=1 ;;
-                *)
-                    echo "[X] Cannot continue without Python 3.12 or 3.13." >&2
-                    echo "    Install Python 3.12 manually or re-run with --install-uv." >&2
-                    exit 1
-                    ;;
-            esac
+if [ ! -x "${VENV_DIR}/bin/python" ]; then
+    if [ -n "${SELECTED_PY}" ]; then
+        echo "[+] Using host Python: ${SELECTED_PY} ($("${SELECTED_PY}" --version 2>&1))"
+        "${SELECTED_PY}" -m venv "${VENV_DIR}"
+    else
+        SYS_PY_VER="$(python3 --version 2>&1 || echo 'not found')"
+        echo "[!] Host python3 (${SYS_PY_VER}) is outside the tested Python 3.12–3.13 range."
+        echo "    A.U.R.A. requires Python 3.12+ and prebuilt wheels are best supported on Python 3.12."
+
+        UV_BIN="$(command -v uv || true)"
+        if [ -z "${UV_BIN}" ] && [ -x "${HOME}/.local/bin/uv" ]; then
+            UV_BIN="${HOME}/.local/bin/uv"
         fi
-        echo "[+] Installing uv..."
-        curl -LsSf https://astral.sh/uv/install.sh | sh
-        export PATH="${HOME}/.local/bin:${PATH}"
-        UV_BIN="$(command -v uv || echo "${HOME}/.local/bin/uv")"
-    fi
 
-    echo "[+] Provisioning Python 3.12 virtual environment with pip seeded (uv venv --seed)..."
-    "${UV_BIN}" venv --python 3.12 --seed "${VENV_DIR}"
+        if [ -z "${UV_BIN}" ]; then
+            if [ "${ALLOW_UV_INSTALL}" -eq 0 ]; then
+                read -r -p "Install 'uv' (https://astral.sh/uv) to provision an isolated Python 3.12 venv? [y/N]: " uv_ans
+                case "${uv_ans:-n}" in
+                    [Yy]|[Yy][Ee][Ss]) ALLOW_UV_INSTALL=1 ;;
+                    *)
+                        echo "[X] Cannot continue without Python 3.12 or 3.13." >&2
+                        echo "    Install Python 3.12 or 'uv' via your distro package manager, or re-run with --install-uv." >&2
+                        exit 1
+                        ;;
+                esac
+            fi
+            echo "[+] Downloading uv installer script (TLS >= 1.2)..."
+            UV_TMP="$(mktemp)"
+            trap 'rm -f "${UV_TMP}"' EXIT
+            curl --proto '=https' --tlsv1.2 -LsSf -o "${UV_TMP}" https://astral.sh/uv/install.sh
+            if [ ! -s "${UV_TMP}" ] || ! head -n 1 "${UV_TMP}" | grep -q '^#!'; then
+                echo "[X] Downloaded uv installer failed integrity check (empty or invalid script header)." >&2
+                rm -f "${UV_TMP}"
+                exit 1
+            fi
+            sh "${UV_TMP}"
+            rm -f "${UV_TMP}"
+            trap - EXIT
+            export PATH="${HOME}/.local/bin:${PATH}"
+            UV_BIN="$(command -v uv || echo "${HOME}/.local/bin/uv")"
+        fi
+
+        echo "[+] Provisioning Python 3.12 virtual environment with pip seeded (uv venv --seed)..."
+        "${UV_BIN}" venv --python 3.12 --seed "${VENV_DIR}"
+    fi
 fi
 
 VENV_PY="${VENV_DIR}/bin/python"
@@ -508,7 +531,7 @@ esac
 echo ""
 echo "[5/6] Microsoft Phi-4 Mini Local Copilot Model Check..."
 
-MODEL_URL="$("${VENV_PY}" -c "import sys; sys.path.insert(0, r'${SOURCE_DIR}'); from core.version import MODEL_DOWNLOAD_URL; print(MODEL_DOWNLOAD_URL)")"
+MODEL_URL="$(AURA_SOURCE_DIR="${SOURCE_DIR}" "${VENV_PY}" -c "import os, sys; sys.path.insert(0, os.environ['AURA_SOURCE_DIR']); from core.version import MODEL_DOWNLOAD_URL; print(MODEL_DOWNLOAD_URL)")"
 XDG_DATA="${XDG_DATA_HOME:-${HOME}/.local/share}"
 MODEL_DEST_DIR="${XDG_DATA}/aura/models/phi-4-mini"
 MODEL_DEST_FILE="${MODEL_DEST_DIR}/model_q4.gguf"
@@ -535,9 +558,24 @@ else
     if [ "${DO_DOWNLOAD}" -eq 1 ]; then
         mkdir -p "${MODEL_DEST_DIR}"
         echo "[+] Downloading Microsoft Phi-4 Mini (~2.5 GB) to '${MODEL_DEST_FILE}'..."
-        curl -fL -C - --progress-bar -o "${MODEL_DEST_FILE}.part" "${MODEL_URL}"
+        curl --proto '=https' --tlsv1.2 -fL -C - --progress-bar -o "${MODEL_DEST_FILE}.part" "${MODEL_URL}"
+        # Verify GGUF magic header ('GGUF') and minimum weight size (> 100 MB) before promoting (INS-03)
+        if ! "${VENV_PY}" -c "import sys; p=sys.argv[1]; f=open(p,'rb'); h=f.read(4); f.seek(0,2); sz=f.tell(); f.close(); sys.exit(0 if h==b'GGUF' and sz>100_000_000 else 1)" "${MODEL_DEST_FILE}.part"; then
+            echo "[X] Downloaded GGUF failed header/size validation. Removing corrupted .part file." >&2
+            rm -f "${MODEL_DEST_FILE}.part"
+            exit 1
+        fi
+        if [ -n "${AURA_MODEL_SHA256:-}" ]; then
+            echo "[+] Verifying SHA-256 digest against AURA_MODEL_SHA256..."
+            ACTUAL_SHA="$(sha256sum "${MODEL_DEST_FILE}.part" | awk '{print $1}')"
+            if [ "${ACTUAL_SHA}" != "${AURA_MODEL_SHA256}" ]; then
+                echo "[X] Model SHA-256 mismatch! Expected ${AURA_MODEL_SHA256}, got ${ACTUAL_SHA}." >&2
+                rm -f "${MODEL_DEST_FILE}.part"
+                exit 1
+            fi
+        fi
         mv "${MODEL_DEST_FILE}.part" "${MODEL_DEST_FILE}"
-        echo "[+] Model downloaded successfully."
+        echo "[+] Model downloaded and verified successfully."
     else
         echo "[!] Skipping model download. You can re-run with '--with-model' later."
     fi
@@ -554,10 +592,16 @@ DESKTOP_DIR="${HOME}/.local/share/applications"
 BIN_DIR="${HOME}/.local/bin"
 mkdir -p "${DESKTOP_DIR}" "${BIN_DIR}"
 
-sed \
-    -e "s|{{LINUX_DIR}}|${LINUX_DIR}|g" \
-    -e "s|{{SOURCE_DIR}}|${SOURCE_DIR}|g" \
-    "${LINUX_DIR}/aura.desktop" > "${DESKTOP_DIR}/aura.desktop"
+# Use Python literal replacement instead of sed to safely handle |, &, \, and quotes in paths (INS-05)
+AURA_LINUX_DIR="${LINUX_DIR}" AURA_SOURCE_DIR="${SOURCE_DIR}" "${VENV_PY}" -c "
+import os, pathlib
+src = pathlib.Path(os.environ['AURA_LINUX_DIR']) / 'aura.desktop'
+dst = pathlib.Path(os.path.expanduser('~')) / '.local/share/applications/aura.desktop'
+txt = src.read_text(encoding='utf-8')
+txt = txt.replace('{{LINUX_DIR}}', os.environ['AURA_LINUX_DIR'])
+txt = txt.replace('{{SOURCE_DIR}}', os.environ['AURA_SOURCE_DIR'])
+dst.write_text(txt, encoding='utf-8')
+"
 
 ln -sfn "${LINUX_DIR}/run_aura.sh" "${BIN_DIR}/aura"
 

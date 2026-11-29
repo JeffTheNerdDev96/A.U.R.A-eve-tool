@@ -30,6 +30,7 @@ and actionable troubleshooting hints for capsuleers and developers.
 import logging
 import os
 import sys
+import threading
 import time
 import traceback
 
@@ -37,6 +38,8 @@ from .paths import get_logs_dir
 from .input_safety import clamp_text, escape_html
 
 from .version import INSTALLER_EXE_NAME
+
+_CRASH_LOG_LOCK = threading.Lock()
 
 
 class AURAErrorCode:
@@ -207,8 +210,8 @@ ERROR_REGISTRY: dict[str, dict[str, str]] = {
     },
     AURAErrorCode.ERR_8004_VOIP_AUDIO_DEVICE: {
         "title": "VOIP Audio Device Error",
-        "description": "Microphone or speaker device failed to initialize, or the Opus codec DLL is missing.",
-        "resolution": "Run tools/fetch_voip_runtime.py to provision the Opus codec, then check OS audio device permissions."
+        "description": "Microphone or speaker device failed to initialize, or the native Opus codec library is missing.",
+        "resolution": "Install the system Opus library (Linux: libopus0/opus) or place opus.dll in voip_runtime/ (Windows), then check OS audio device permissions."
     },
     AURAErrorCode.ERR_8005_VOIP_CHANNEL_JOIN_FAILED: {
         "title": "VOIP Channel Join Error",
@@ -343,20 +346,21 @@ def log_diagnostic_error(code: str, exc: BaseException | str | None = None, cont
     )
     
     try:
-        if os.path.exists(crash_log) and os.path.getsize(crash_log) > 5 * 1024 * 1024:
-            old_log = crash_log + ".old"
-            if os.path.exists(old_log):
+        with _CRASH_LOG_LOCK:
+            if os.path.exists(crash_log) and os.path.getsize(crash_log) > 5 * 1024 * 1024:
+                old_log = crash_log + ".old"
+                if os.path.exists(old_log):
+                    try:
+                        os.remove(old_log)
+                    except OSError:
+                        pass
                 try:
-                    os.remove(old_log)
+                    os.rename(crash_log, old_log)
                 except OSError:
                     pass
-            try:
-                os.rename(crash_log, old_log)
-            except OSError:
-                pass
 
-        with open(crash_log, "a", encoding="utf-8") as f:
-            f.write(log_entry)
+            with open(crash_log, "a", encoding="utf-8") as f:
+                f.write(log_entry)
     except OSError:
         pass
         

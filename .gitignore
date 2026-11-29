@@ -138,6 +138,7 @@ standalone_build/
 *.tar.gz
 project.md
 test_infra.md
+AUDIT.md
 
 # 11. Local Test Sources (Private / Local Reference Only)
 A.U.R.A. Source/tests/

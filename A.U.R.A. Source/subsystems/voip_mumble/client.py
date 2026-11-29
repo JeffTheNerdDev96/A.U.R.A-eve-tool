@@ -153,6 +153,10 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 authenticate.opus = True
                 self.send_message(2, authenticate)
             except (socket.error, ssl.SSLError, OSError):
+                try:
+                    std_sock.close()
+                except OSError:
+                    pass
                 self.connected = 3
                 return self.connected
 
@@ -214,8 +218,8 @@ class MumbleProtocolAdapter:
             from pymumble_py3 import constants as const  # type: ignore[import-not-found]
         except Exception as exc:
             raise RuntimeError(
-                "pymumble is not installed (pip install pymumble) or the native "
-                "Opus codec is missing (run tools/fetch_voip_runtime.py)"
+                "pymumble is not installed or the native Opus codec library is missing "
+                "(place opus.dll in A.U.R.A. Source/voip_runtime/ on Windows, or install libopus on Linux)."
             ) from exc
         try:
             bindings.Mumble  # noqa: B018 - attribute probe
@@ -737,14 +741,21 @@ class MumbleProtocolAdapter:
             except Exception as exc:
                 log_soft_failure("MumbleProtocolAdapter.disconnect.stop", exc)
             try:
+                if hasattr(client, "password"):
+                    client.password = ""
+                if hasattr(client, "tokens"):
+                    client.tokens = []
+            except Exception:
+                pass
+            try:
                 if client.is_alive():
-                    client.join(timeout=_WORKER_JOIN_SEC)
+                    client.join(timeout=0.5)
             except Exception as exc:
                 log_soft_failure("MumbleProtocolAdapter.disconnect.join", exc)
         worker = self._worker
         on_worker = worker is not None and threading.current_thread() is worker
         if worker is not None and worker.is_alive() and not on_worker:
-            worker.join(timeout=_WORKER_JOIN_SEC + 1.0)
+            worker.join(timeout=0.5)
         if not on_worker:
             self._worker = None
         with self._lock:

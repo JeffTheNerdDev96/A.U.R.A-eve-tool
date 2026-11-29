@@ -223,7 +223,12 @@ class IntelParser:
         if not found_system:
             return None
 
-        is_clear = bool(_RE_CLEAR.search(msg))
+        _negated_clear = bool(re.search(
+            r"\b(?:not|isn['’]?t|aint|ain['’]?t|never|no\s+longer|unsafe|un\s*clear)\s+(?:clear|clr|clean|safe)\b|\bunsafe\b",
+            msg,
+            re.IGNORECASE,
+        ))
+        raw_clear = bool(_RE_CLEAR.search(msg)) and not _negated_clear
         has_nv = bool(_RE_NV.search(msg))
         has_cyno = bool(_RE_CYNO.search(msg))
         has_bubble = bool(_RE_BUBBLE.search(msg))
@@ -268,6 +273,21 @@ class IntelParser:
             ships.append("Battleship")
 
         pilot_count = engine.extract_pilot_count(msg)
+        has_explicit_count = bool(
+            _RE_HAS_DIGIT.search(msg) and (
+                _RE_COUNT_EXPLICIT_PLUS.search(msg)
+                or _RE_COUNT_PLUS_SUFFIX.search(msg)
+                or _RE_COUNT_WITH_KEYWORD.search(msg)
+                or _RE_COUNT_X_PREFIX.search(msg)
+            )
+        )
+
+        # Explicit hostile indicators (ships, explicit pilot counts, cyno, bubble) override 'clear' (COR-02)
+        has_hostile_signal = bool(
+            has_capital or has_battleship or has_medium_hull or has_frigate
+            or has_cyno or has_bubble or has_explicit_count or ships
+        )
+        is_clear = raw_clear and not has_hostile_signal
 
         status_flags = []
         if is_clear:

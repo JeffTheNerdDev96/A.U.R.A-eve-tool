@@ -88,7 +88,9 @@ class ImagePreprocessor:
                                 extracted_lines.append(clean)
                 except Exception as exc:
                     log_soft_failure("ImagePreprocessor.analyze_image_content.winocr", exc)
-            else:
+
+            # Fallback to pytesseract on POSIX or when WinOCR is unavailable on Windows/Proton (PLT-02)
+            if not extracted_lines:
                 try:
                     import pytesseract
                     ocr_text = pytesseract.image_to_string(enhanced_img)

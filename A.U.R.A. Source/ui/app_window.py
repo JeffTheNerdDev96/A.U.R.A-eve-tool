@@ -2118,7 +2118,6 @@ class MainWindow(QMainWindow):
         self.send_btn.hide()
         self.stop_btn.show()
         self.stop_btn.setEnabled(True)
-        QApplication.processEvents()
 
         # Capture live multi-subsystem telemetry snapshot
         telemetry: Dict[str, Any] = {

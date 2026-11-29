@@ -128,11 +128,16 @@ def get_data_dir() -> str:
 
 
 def get_logs_dir() -> str:
-    """Returns the logs directory path and ensures it exists."""
+    """Returns the logs directory path and ensures it exists.
+
+    Defaults to per-user writable data dir (%LOCALAPPDATA%\\aura\\logs on Windows,
+    ~/.local/share/aura/logs on POSIX) so Program Files / read-only installs never fail (PLT-01).
+    Set AURA_PORTABLE=1 or AURA_LOG_DIR to override.
+    """
     override = _env_override("AURA_LOG_DIR")
     if override:
         return _ensure_dir(override)
-    if _is_win():
+    if _env_override("AURA_PORTABLE") in ("1", "true", "TRUE", "yes"):
         return _ensure_dir(os.path.join(get_app_root(), "logs"))
     xdg_logs = os.path.join(get_xdg_data_home(), "logs")
     if _ensure_dir(xdg_logs) and os.path.isdir(xdg_logs):

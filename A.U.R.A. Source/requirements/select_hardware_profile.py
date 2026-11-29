@@ -51,6 +51,9 @@ def _verify_llama_wheel(wheel: str) -> tuple[bool, str]:
     )
 
 
+LLAMA_SPEC = "llama-cpp-python>=0.3.36"
+
+
 def _install_llama(python_exe: str, wheel: str) -> str:
     indexes = {
         "cuda": "https://abetlen.github.io/llama-cpp-python/whl/cu124",
@@ -60,7 +63,7 @@ def _install_llama(python_exe: str, wheel: str) -> str:
     extra = indexes.get(wheel, indexes["cpu"])
     pip_args = [
         "install",
-        "llama-cpp-python",
+        LLAMA_SPEC,
         "--upgrade",
         "--force-reinstall",
         "--no-cache-dir",
@@ -72,11 +75,11 @@ def _install_llama(python_exe: str, wheel: str) -> str:
     code = _pip(python_exe, pip_args)
     if code != 0 and wheel != "cpu":
         print(f"[!] {wheel} llama-cpp wheel failed; falling back to CPU.")
-        _pip(
+        fb_code = _pip(
             python_exe,
             [
                 "install",
-                "llama-cpp-python",
+                LLAMA_SPEC,
                 "--upgrade",
                 "--force-reinstall",
                 "--no-cache-dir",
@@ -84,9 +87,13 @@ def _install_llama(python_exe: str, wheel: str) -> str:
                 indexes["cpu"],
             ],
         )
+        if fb_code != 0:
+            raise RuntimeError(f"CPU fallback llama-cpp-python install failed (exit code {fb_code})")
         return "cpu"
 
     if wheel == "cpu":
+        if code != 0:
+            raise RuntimeError(f"CPU llama-cpp-python install failed (exit code {code})")
         return "cpu"
 
     ok, detail = _verify_llama_wheel(wheel)
@@ -101,7 +108,7 @@ def _install_llama(python_exe: str, wheel: str) -> str:
             python_exe,
             [
                 "install",
-                "llama-cpp-python",
+                LLAMA_SPEC,
                 "--upgrade",
                 "--force-reinstall",
                 "--no-cache-dir",
@@ -122,7 +129,7 @@ def _install_llama(python_exe: str, wheel: str) -> str:
             python_exe,
             [
                 "install",
-                "llama-cpp-python",
+                LLAMA_SPEC,
                 "--upgrade",
                 "--force-reinstall",
                 "--no-cache-dir",
@@ -138,11 +145,11 @@ def _install_llama(python_exe: str, wheel: str) -> str:
             print(f"[!] Vulkan retry probe failed:\n{detail[:800]}")
 
     print(f"[!] {wheel} llama wheel failed verification; falling back to CPU.")
-    _pip(
+    fb_code = _pip(
         python_exe,
         [
             "install",
-            "llama-cpp-python",
+            LLAMA_SPEC,
             "--upgrade",
             "--force-reinstall",
             "--no-cache-dir",
@@ -150,7 +157,15 @@ def _install_llama(python_exe: str, wheel: str) -> str:
             indexes["cpu"],
         ],
     )
+    if fb_code != 0:
+        raise RuntimeError(f"CPU fallback llama-cpp-python install failed (exit code {fb_code})")
     return "cpu"
+
+
+def _pip_checked(python_exe: str, args: list[str], label: str) -> None:
+    code = _pip(python_exe, args)
+    if code != 0:
+        raise RuntimeError(f"pip step '{label}' failed with exit code {code}")
 
 
 def main() -> int:
@@ -162,56 +177,65 @@ def main() -> int:
     python_exe = sys.executable
     req = lambda name: os.path.join(REQ_DIR, name)
 
-    if args.install:
-        _pip(python_exe, ["install", "--upgrade", "pip"])
-        _pip(python_exe, ["install", "--prefer-binary", "psutil>=5.9.0"])
-        _pip(
-            python_exe,
-            [
-                "install",
-                "--prefer-binary",
-                "--extra-index-url",
-                "https://abetlen.github.io/llama-cpp-python/whl/cpu",
-                "-r",
-                req("requirements.txt"),
-            ],
+    try:
+        if args.install:
+            _pip(python_exe, ["install", "--upgrade", "pip"])
+            _pip_checked(python_exe, ["install", "--prefer-binary", "psutil>=5.9.0"], "psutil")
+            _pip_checked(
+                python_exe,
+                [
+                    "install",
+                    "--prefer-binary",
+                    "--extra-index-url",
+                    "https://abetlen.github.io/llama-cpp-python/whl/cpu",
+                    "-r",
+                    req("requirements.txt"),
+                ],
+                "requirements.txt",
+            )
+            # pymumble pins protobuf==3.12.2; install it without deps (see requirements-nodeps.txt).
+            _pip_checked(
+                python_exe,
+                ["install", "--no-deps", "--prefer-binary", "-r", req("requirements-nodeps.txt")],
+                "requirements-nodeps.txt",
+            )
+
+        from hardware.detector import HardwareDetector
+
+        detector = HardwareDetector(force_rescan=True, apply_profile=False)
+        plan = compose_install_plan(detector.devices)
+        print("[*] Live topology: " + detector.get_live_summary_string())
+        print(
+            "[*] Compose plan: primary={primary} profiles={profiles} llama={llama_wheel} "
+            "coprocessor={coprocessor}".format(**plan)
         )
-        # pymumble pins protobuf==3.12.2; install it without deps (see requirements-nodeps.txt).
-        _pip(python_exe, ["install", "--no-deps", "--prefer-binary", "-r", req("requirements-nodeps.txt")])
 
-    from hardware.detector import HardwareDetector
+        if args.json:
+            import json
+            print(json.dumps(plan, indent=2))
 
-    detector = HardwareDetector(force_rescan=True, apply_profile=False)
-    plan = compose_install_plan(detector.devices)
-    print("[*] Live topology: " + detector.get_live_summary_string())
-    print(
-        "[*] Compose plan: primary={primary} profiles={profiles} llama={llama_wheel} "
-        "coprocessor={coprocessor}".format(**plan)
-    )
+        if not args.install:
+            return 0
 
-    if args.json:
-        import json
-        print(json.dumps(plan, indent=2))
+        if "intel_npu" in plan["profiles"]:
+            _pip_checked(python_exe, ["install", "--prefer-binary", "-r", req("requirements-intel-npu.txt")], "intel-npu")
+        elif any(p in plan["profiles"] for p in ("intel_igpu", "intel_dgpu")):
+            _pip_checked(python_exe, ["install", "--prefer-binary", "-r", req("requirements-intel-gpu.txt")], "intel-gpu")
 
-    if not args.install:
+        if "amd_npu" in plan["profiles"]:
+            _pip_checked(python_exe, ["install", "--prefer-binary", "-r", req("requirements-amd-npu.txt")], "amd-npu")
+        if any(p in plan["profiles"] for p in ("amd_dgpu", "amd_igpu")):
+            _pip_checked(python_exe, ["install", "--prefer-binary", "-r", req("requirements-amd-gpu.txt")], "amd-gpu")
+        if "nvidia_dgpu" in plan["profiles"]:
+            _pip_checked(python_exe, ["install", "--prefer-binary", "-r", req("requirements-nvidia-gpu.txt")], "nvidia-gpu")
+
+        plan["llama_wheel"] = _install_llama(python_exe, plan["llama_wheel"])
+        path = save_install_profile(plan)
+        print(f"[OK] Wrote composed hardware profile -> {path}")
         return 0
-
-    if "intel_npu" in plan["profiles"]:
-        _pip(python_exe, ["install", "--prefer-binary", "-r", req("requirements-intel-npu.txt")])
-    elif any(p in plan["profiles"] for p in ("intel_igpu", "intel_dgpu")):
-        _pip(python_exe, ["install", "--prefer-binary", "-r", req("requirements-intel-gpu.txt")])
-
-    if "amd_npu" in plan["profiles"]:
-        _pip(python_exe, ["install", "--prefer-binary", "-r", req("requirements-amd-npu.txt")])
-    if any(p in plan["profiles"] for p in ("amd_dgpu", "amd_igpu")):
-        _pip(python_exe, ["install", "--prefer-binary", "-r", req("requirements-amd-gpu.txt")])
-    if "nvidia_dgpu" in plan["profiles"]:
-        _pip(python_exe, ["install", "--prefer-binary", "-r", req("requirements-nvidia-gpu.txt")])
-
-    plan["llama_wheel"] = _install_llama(python_exe, plan["llama_wheel"])
-    path = save_install_profile(plan)
-    print(f"[OK] Wrote composed hardware profile -> {path}")
-    return 0
+    except RuntimeError as exc:
+        print(f"[X] Hardware profile setup failed: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

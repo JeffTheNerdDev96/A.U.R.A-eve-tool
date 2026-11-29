@@ -51,7 +51,7 @@ A.U.R.A. is engineered with an **offline-first** architecture and **can be used 
 | **XMPP Stream DoS** | Incoming stanza buffer is capped (~1 MiB); oversized or incomplete stanzas drop the connection. |
 | **VOIP (Mumble) Credential Theft / Exposure** | **Zero Disk Persistence:** The Mumble server password exists strictly in volatile RAM for the active connection and is wiped on disconnect. Never saved to disk, config files, or logs. |
 | **VOIP Network Interception** | Mandatory TLS with a hardened `SSLContext` (TLS 1.2+ minimum, legacy TLSv1/1.1 and SSLv3 explicitly disabled, hostname verification on). The legacy `ssl.wrap_socket` path is replaced. “Allow Self-Signed TLS” is an explicit per-session opt-in (MITM risk). |
-| **VOIP Codec Supply Chain** | The Opus codec is provisioned only by `tools/fetch_voip_runtime.py` from a pinned, SHA256-verified conda-forge `libopus` artifact; a missing codec degrades to text-only mode. |
+| **VOIP Codec Runtime** | Mumble connections require the native Opus library (`voip_runtime/opus.dll` on Windows, or system `libopus` on Linux). Connections fail closed if the Opus library is unavailable. |
 | **Rich Clipboard Attacks** | `setAcceptRichText(False)` enforced across all user `QTextEdit` and `QLineEdit` inputs. |
 | **Oversized Attachments / Log Spikes** | `config.max_attachment_bytes`, `max_log_read_bytes`, PDF page count, and image pixel caps enforced. |
 | **Log Path Traversal / Escape** | `is_safe_log_file` realpath validation under selected Chatlogs/Gamelogs roots. |

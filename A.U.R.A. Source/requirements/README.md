@@ -70,7 +70,7 @@ OS GPU/NPU drivers are **checked and linked**, never silently installed.
 
 ## Automatic compose
 
-`install_auto.bat` (also used by `run.bat` self-heal) picks one GGUF wheel (CUDA > Vulkan dGPU > Vulkan iGPU > CPU) and adds NPU extras when an Intel or AMD NPU is present. Typical Intel Core Ultra: Vulkan llama **plus** OpenVINO NPU.
+`install_auto.bat` picks one GGUF wheel (CUDA > Vulkan dGPU > Vulkan iGPU > CPU) and adds NPU extras when an Intel or AMD NPU is present. Typical Intel Core Ultra: Vulkan llama **plus** OpenVINO NPU.
 
 ---
 

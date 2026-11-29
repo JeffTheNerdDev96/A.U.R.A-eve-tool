@@ -137,7 +137,7 @@ Run the master test runner from `A.U.R.A. Source` when `tools/` is present local
 The automated test runner executes the following suites:
 1. `tools/tests/test_codebase_integrity.py` — Full compilation, syntax verification, EventBus messaging, Map BFS routing, Fleet composition, Fitting stats, and Version integrity.
 2. `tools/tests/test_all_subsystems.py` — Subsystem service lifecycles, service registration, Anokis WH topology, XMPP Chat, and VOIP (Mumble) sessions.
-3. `tools/tests/test_ui_integration.py` — Headless Qt UI test suite loading all 9 operational tabs.
+3. `tools/tests/test_ui_integration.py` — Headless Qt UI test suite loading all 11 operational tabs.
 4. `tools/tests/test_lifecycle_and_memory.py` — Subsystem teardown, cache clearance, and garbage-collected memory purge.
 5. `tools/tests/test_feed_filter.py` — Intel Radar threat filters, keyword matching, and regex classification rules.
 6. `tools/tests/test_fleet_comp_parse.py` — D-Scan and fleet roster clipboard parsing heuristics.
@@ -205,7 +205,7 @@ All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source
 |---|---|
 | `test_codebase_integrity.py` | Codebase compilation, AST syntax validation, EventBus singleton operations, Map BFS routing, fleet composition analysis, and version alignment. |
 | `test_all_subsystems.py` | Subsystem service lifecycle, registration, Anokis wormhole chain topology, XMPP client event flow, and VOIP Mumble channel text/telemetry. |
-| `test_ui_integration.py` | Headless Qt application initialization, window chrome integrity, and 9-tab rendering. |
+| `test_ui_integration.py` | Headless Qt application initialization, window chrome integrity, and 11-tab rendering. |
 | `test_lifecycle_and_memory.py` | Memory purging, attachment cache cleanup, and subsystem disposal validation. |
 | `test_feed_filter.py` | Intel Radar feed filters (All Activity, Exclude Clears, Medium+, High+, Critical, and Hide CLR). |
 | `test_fleet_comp_parse.py` | Robustness of D-Scan and fleet roster clipboard parsing across varied EVE client formats. |

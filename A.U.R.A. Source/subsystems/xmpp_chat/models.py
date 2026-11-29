@@ -68,6 +68,7 @@ class XMPPAccountConfig:
     host_override: str = ""                # Explicit server IP/hostname if SRV lookup is unavailable
     port: int = 5222                       # Default 5222 (STARTTLS) or 5223 (Direct TLS)
     use_tls: bool = True                   # Enforce TLS encryption
+    direct_tls: bool | None = None      # None = auto (True only on port 5223); explicit bool overrides
     allow_self_signed_tls: bool = False    # Allow internal alliance / self-signed certificates
     nickname: str = ""                     # Custom MUC nickname or fallback to JID node
     resource: str = "AURA-Client"          # XMPP resource identifier

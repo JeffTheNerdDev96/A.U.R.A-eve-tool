@@ -123,7 +123,12 @@ class FittingParser:
             elif block_idx == 3:
                 rig_slots = [FittingParser._clean_mod(l) for l in blk]
             elif block_idx == 4:
-                if any("subsystem" in l.lower() or "offensive" in l.lower() or "defensive" in l.lower() or "propulsion" in l.lower() or "core" in l.lower() for l in blk):
+                is_t3c = "strategic cruiser" in s_class.lower()
+                if is_t3c and any(
+                    k in l.lower()
+                    for l in blk
+                    for k in ("subsystem", "offensive", "defensive", "propulsion", "core")
+                ):
                     subsystems = [FittingParser._clean_mod(l) for l in blk]
                 else:
                     for l in blk:
