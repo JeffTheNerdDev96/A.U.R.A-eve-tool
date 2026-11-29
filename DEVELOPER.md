@@ -16,7 +16,6 @@ A.U.R.A. Source/
 ├── scripts/                       # Application runtime launchers
 │   ├── Launch_A.U.R.A_Debug.bat   # Low-level debug launcher with runtime probe
 │   └── run.bat                    # Production launcher script
-├── bat scripts for install/       # Hardware-specific venv/wheel installer scripts
 │
 ├── core/                          # Cross-cutting foundational infrastructure
 │   ├── version.py                 # Single source of truth for version (v1.0-beta)
@@ -148,7 +147,9 @@ The automated test runner executes the following suites:
 
 ## 5. Diagnostic Error Codes (`AURA-ERR-xxxx`)
 
-All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source/core/error_handler.py) (`AURAErrorCode`). Diagnostics are logged to `logs/crash.log`:
+All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source/core/error_handler.py) (`AURAErrorCode`). Diagnostics are logged to `%LOCALAPPDATA%\aura\logs\crash.log` on Windows or `~/.local/share/aura/logs/crash.log` on Linux (override with `AURA_LOG_DIR` or `AURA_PORTABLE=1`).
+
+> **Runtime Notes:** `entry/app.py`, `scripts/run.bat`, and `linux/run_aura.sh` export `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` so `pymumble==1.6.1` operates cleanly alongside `protobuf==7.36.2`. Optional Proton/Wine fallback DLLs (`bootstrap/wine_dlls/`) are only populated during standalone packaging builds.
 
 | Series | Domain |
 |---|---|

@@ -115,12 +115,12 @@ Adaptive Underworld Recon Array (A.U.R.A.) is free and open-source software dist
 
 ---
 
-## AI-Assisted Development & Quality Assurance (v0.7.1-alpha.1+)
+## AI-Assisted Development & Quality Assurance
 
 **AI is intended to supplement, not replace, development and testing.**
 
 A.U.R.A. is an all-in-one tool with 11 major features and about 55,000 lines of custom code. As a solo developer, I use AI-assisted code review, edge-case testing, and validation together with custom debugging scripts and automated test suites to look for bugs, regressions, and performance issues.
 
-From v0.7.1-alpha.1 onward, each release includes an additional AI-assisted review. Suggested fixes and tests are checked in the source, reproduced, and run through the existing validation tools before they are applied.
+Each release undergoes an AI-assisted adversarial audit and verification pass. Suggested fixes and tests are checked in the source, reproduced, and run through the existing validation tools before they are applied.
 
 Local AI-tool configuration and working files, including the `.agents/` directory, are listed in `.gitignore`. They are not part of the tracked source.

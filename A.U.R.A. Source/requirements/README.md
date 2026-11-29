@@ -2,7 +2,7 @@
 
 Feature documentation: [USER_GUIDE.md](../../USER_GUIDE.md) in the repository root.
 
-Adaptive Underworld Recon Array (A.U.R.A.) features dynamic, vendor-agnostic hardware routing supporting **Intel NPUs/GPUs**, **AMD Ryzen AI NPUs**, **AMD Radeon GPUs**, **NVIDIA CUDA**, and **CPU Vector Mesh** computing.
+Adaptive Underworld Recon Array (A.U.R.A.) features dynamic, vendor-agnostic hardware routing for local **Microsoft Phi-4 Mini** GGUF inference via `llama.cpp` (**NVIDIA CUDA**, **Vulkan** on AMD/Intel GPUs, and **CPU Vector Mesh**), plus optional device-probing packages for Intel OpenVINO and AMD DirectML. Shared cross-platform dependencies live in `requirements-base.txt` (used by both Windows scripts and `linux/install.sh`).
 
 Setup writes `hardware_profile.json` in this folder. At runtime, the engine **masks live PnP devices to that profile** so routing matches what you installed.
 
