@@ -48,20 +48,27 @@ Operations captions live in [USER_GUIDE.md](USER_GUIDE.md). Tab order matches th
 
 <table>
 <tr>
-<td align="center"><b>Live Intel Radar</b><br><img src="docs/assets/live-intel-radar-v0.5.0-alpha.1.png" alt="Live Intel Radar" width="420"></td>
-<td align="center"><b>D-Scan</b><br><img src="docs/assets/dscan-tool-v0.5.0-alpha.1.png" alt="D-Scan" width="420"></td>
+<td align="center"><b>Live Intel Radar</b><br><img src="docs/assets/live-intel-radar-v1.0-beta.png" alt="Live Intel Radar" width="420"></td>
+<td align="center"><b>Combat &amp; Threat HUD</b><br><img src="docs/assets/combat-hud-v1.0-beta.png" alt="Combat &amp; Threat HUD" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>Composition</b><br><img src="docs/assets/comp-tool-v0.5.0-alpha.1.png" alt="Composition" width="420"></td>
-<td align="center"><b>Map</b><br><img src="docs/assets/map-tool-v0.5.0-alpha.1.png" alt="Map" width="420"></td>
+<td align="center"><b>D-Scan</b><br><img src="docs/assets/dscan-tool-v1.0-beta.png" alt="D-Scan" width="420"></td>
+<td align="center"><b>Composition</b><br><img src="docs/assets/comp-tool-v1.0-beta.png" alt="Composition" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>Anokis</b><br><img src="docs/assets/wh-tool-v0.5.0-alpha.1.png" alt="Anokis" width="420"></td>
-<td align="center"><b>Fitting</b><br><img src="docs/assets/fitting-tool-v0.5.0-alpha.1.png" alt="Fitting" width="420"></td>
+<td align="center"><b>Map</b><br><img src="docs/assets/map-tool-v1.0-beta.png" alt="Map" width="420"></td>
+<td align="center"><b>Anokis</b><br><img src="docs/assets/wh-tool-v1.0-beta.png" alt="Anokis" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>XMPP</b><br><img src="docs/assets/xmpp-tool-v0.5.0-alpha.1.png" alt="XMPP" width="420"></td>
-<td align="center"><b>A.U.R.A. Chat</b><br><img src="docs/assets/chat-tool-v0.5.0-alpha.1.png" alt="A.U.R.A. Chat" width="420"></td>
+<td align="center"><b>Utilities</b><br><img src="docs/assets/utilities-tool-v1.0-beta.png" alt="Utilities" width="420"></td>
+<td align="center"><b>Fitting</b><br><img src="docs/assets/fitting-tool-v1.0-beta.png" alt="Fitting" width="420"></td>
+</tr>
+<tr>
+<td align="center"><b>XMPP</b><br><img src="docs/assets/xmpp-tool-v1.0-beta.png" alt="XMPP" width="420"></td>
+<td align="center"><b>VOIP</b><br><img src="docs/assets/voip-tool-v1.0-beta.png" alt="VOIP" width="420"></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><b>A.U.R.A. Chat</b><br><img src="docs/assets/chat-tool-v1.0-beta.png" alt="A.U.R.A. Chat" width="420"></td>
 </tr>
 </table>
 
@@ -92,7 +99,7 @@ cd A.U.R.A-eve-tool
 1. `./linux/install.sh`
 2. `./linux/run_aura.sh` (or `aura` from your terminal / desktop application menu)
 
-Standalone installer: `AURA_Setup_v1.0-beta.exe` *(delayed for the initial beta — run from source, via Steam Proton 11+, or via `./linux/install.sh` above)*.
+Standalone installer: `AURA_Setup_v1.0-beta.exe` (with `AURA_Setup_v1.0-beta.exe.sha256` / `SHA256SUMS.txt` verification).
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 

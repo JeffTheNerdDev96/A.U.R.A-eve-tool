@@ -32,7 +32,7 @@ Feature-complete offline all-in-one beta release featuring dynamic versioning, r
 - **Expanded Fitting Lab Module Catalog (`core/eve_modules_data.py`):**
   - Added 65 new canonical Dogma modules (604 total): Empire & Pirate Faction tank/propulsion/weapon-upgrade/tackle/cap-warfare modules (`Imperial Navy`, `Federation Navy`, `Caldari Navy`, `Republic Fleet`, `Domination`, `Dark Blood`, `True Sansha`, `Shadow Serpentis`, `Dread Guristas`, `Thukker`, `Veles`), Deadspace A/C/X-Type modules (`Pithum`, `Gist`, `Gistum`, `Corpum`, `Corpus`, `Centus`, `Coreli`, `Corelum`), EDENCOM Vorton Projectors & Tuning Systems, Revenant Deathless Breacher Pod Launchers, and Fractured Skies Empire & Pirate **Synchronizer Rigs**.
 - **Platform Focus & Documentation Alignment:**
-  - Primary verified beta target is Windows and Steam Proton 11+ (source launch). Standalone installer (`AURA_Setup_v1.0-beta.exe`) is deferred until explicitly built.
+  - Primary verified beta target is Windows (`AURA_Setup_v1.0-beta.exe` standalone installer + `SHA256SUMS.txt` / `.sha256` checksums, and source launch) and Steam Proton 11+.
   - Updated `LEGAL.md` to include `GPL-3.0` upstream dependencies (`PyQt6`, `pymumble`), removed `openvino-telemetry` from `requirements-intel-npu.txt`, removed dead `tools/fetch_voip_runtime.py` references, and aligned VOIP Opus requirements, LOC (~55,000), and tab count (11) claims across documentation and UI notices.
 
 ### Added — Unified Cross-Platform Linux Migration (`linux/`, *Experimental*)

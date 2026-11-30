@@ -271,7 +271,7 @@ A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/
 | `install_intel_npu.bat` | Intel NPU (AI Boost Level Zero Coprocessor) |
 | `install_cpu.bat` | Standard Multi-Core CPU (SIMD AVX2 / AVX-512 Vector Mesh) |
 
-Launch the application via `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`) in the repository. The standalone installer (`AURA_Setup_v1.0-beta.exe`) is delayed for the initial beta release; Windows and Steam Proton 11+ source launches are the primary beta distribution targets.
+Launch the application via `AURA_Setup_v1.0-beta.exe` (Windows standalone installer) or `scripts/run.bat` (`A.U.R.A. Source/scripts/run.bat`) in the repository. Windows and Steam Proton 11+ are the primary beta distribution targets.
 
 ---
 
