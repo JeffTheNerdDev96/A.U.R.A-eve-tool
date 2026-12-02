@@ -256,6 +256,22 @@ def _detect_vulkan_in_info(info_upper: str) -> bool:
     return False
 
 
+def _has_ggml_backend_lib(llama_cpp_module: object, backend: str) -> bool:
+    """Check whether modular ggml backend shared library (e.g. ggml-vulkan.dll) is bundled."""
+    mod_file = getattr(llama_cpp_module, "__file__", None)
+    if not mod_file:
+        return False
+    lib_dir = os.path.join(os.path.dirname(os.path.abspath(mod_file)), "lib")
+    if not os.path.isdir(lib_dir):
+        return False
+    candidates = (
+        f"ggml-{backend}.dll",
+        f"libggml-{backend}.so",
+        f"libggml-{backend}.dylib",
+    )
+    return any(os.path.isfile(os.path.join(lib_dir, name)) for name in candidates)
+
+
 def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False) -> tuple[bool, str]:
     """Import llama_cpp after bootstrap and verify backend. Returns (ok, detail)."""
     configure_llama_dll_paths()
@@ -269,6 +285,8 @@ def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False
         try:
             raw = llama_cpp.llama_print_system_info()
             info = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+        except OSError as exc:
+            return False, f"llama_print_system_info crashed (incompatible native binary): {exc}"
         except Exception as exc:
             info = f"(system info unavailable: {exc})"
 
@@ -284,9 +302,15 @@ def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False
             log_soft_failure("bootstrap_llama.probe_llama_backend.gpu_offload", exc)
             gpu_offload = False
 
-    if require_cuda and not has_cuda:
+    # Modern llama-cpp-python (0.3.x+) loads ggml-vulkan / ggml-cuda as modular
+    # backend plugins; llama_print_system_info() only reports CPU flags while
+    # llama_supports_gpu_offload() reflects the active GPU backend.
+    has_cuda_lib = _has_ggml_backend_lib(llama_cpp, "cuda")
+    has_vulkan_lib = _has_ggml_backend_lib(llama_cpp, "vulkan")
+
+    if require_cuda and not (has_cuda or (gpu_offload and has_cuda_lib)):
         return False, f"CUDA backend not detected in llama_print_system_info.\n{info[:800]}"
-    if require_vulkan and not has_vulkan:
+    if require_vulkan and not (has_vulkan or (gpu_offload and has_vulkan_lib)):
         if gpu_offload and not info.strip():
             return True, "ok (gpu offload supported; system_info empty)"
         return False, f"Vulkan backend not detected in llama_print_system_info.\n{info[:800]}"
