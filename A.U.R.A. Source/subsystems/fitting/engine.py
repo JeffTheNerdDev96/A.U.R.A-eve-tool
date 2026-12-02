@@ -7,7 +7,7 @@
 # SPDX-FileCopyrightText: 2026 JeffTheNerdDev96
 # ==============================================================================
 """
-Full EVE Online Dogma Calculation Engine (Pyfa / EOS architecture).
+Full EVE Online Dogma Calculation Engine backed by Official CCP SDE Data.
 
 Evaluates 100% real CCP Static Data Export (SDE) attributes, effects, and
 modifierInfo graphs across Character, Skills, Implants, Boosters, Ship,
@@ -24,7 +24,7 @@ Key mechanics implemented:
     to non-stackable attributes (stackable == 0) from module/rig/charge/subsystem
     sources, with separate positive/negative chains and Damage Control / RAH
     exemptions.
-  - Exact closed-form event-driven capacitor simulation (Pyfa CapSimulator math).
+  - Exact closed-form event-driven capacitor simulation.
   - Exact turret, missile, entropic disintegrator, and drone DPS/Volley/Range.
   - Exact shield/armor/hull EHP, passive shield regen, and active rep EHP/s.
   - Exact sub-warp mobility (mass, agility, align time, cold/AB/MWD speed,
@@ -735,7 +735,7 @@ class DogmaFitEngine:
         return val
 
     # ------------------------------------------------------------------
-    # Event-driven Pyfa-style Capacitor Simulator (exact closed-form ODE)
+    # Event-driven Capacitor Simulator (exact closed-form ODE)
     # ------------------------------------------------------------------
     def _simulate_capacitor(self) -> Dict[str, Any]:
         cap_max = max(0.0, self.ship.get_attr(ATTR_CAP_CAPACITY))
