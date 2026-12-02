@@ -8070,6 +8070,18 @@ for _mk, _mv in MODULE_DATABASE.items():
             _FAST_MODULE_LOOKUP[_base] = _mv_copy
             _FAST_MODULE_LOOKUP[_RE_CLEAN_ALPHANUM.sub("", _base)] = _mv_copy
 
+_LEGACY_MODULE_ALIASES: Dict[str, str] = {
+    "Energized Adaptive Nano Membrane I": "Multispectrum Energized Membrane I",
+    "Energized Adaptive Nano Membrane II": "Multispectrum Energized Membrane II",
+    "Adaptive Invulnerability Field I": "Multispectrum Shield Hardener I",
+    "Adaptive Invulnerability Field II": "Multispectrum Shield Hardener II",
+}
+for _m_alias, _m_target in _LEGACY_MODULE_ALIASES.items():
+    _tgt_mod = _FAST_MODULE_LOOKUP.get(_m_target.lower())
+    if _tgt_mod:
+        _FAST_MODULE_LOOKUP[_m_alias.lower()] = _tgt_mod
+        _FAST_MODULE_LOOKUP[_RE_CLEAN_ALPHANUM.sub("", _m_alias.lower())] = _tgt_mod
+
 
 _MODULE_BASE_NAMES = [
     (_mk.split("(")[0].strip().lower(), _mv)

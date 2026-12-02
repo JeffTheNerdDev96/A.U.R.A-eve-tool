@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from subsystems.fitting.sde_store import (
@@ -51,7 +51,6 @@ from subsystems.fitting.sde_store import (
     ATTR_CPU,
     ATTR_CPU_OUTPUT,
     ATTR_DAMAGE_MULT,
-    ATTR_DMG_MULT_BONUS_MAX,
     ATTR_DRONE_BANDWIDTH,
     ATTR_DRONE_BANDWIDTH_USED,
     ATTR_DRONE_CAPACITY,
@@ -78,7 +77,6 @@ from subsystems.fitting.sde_store import (
     ATTR_POWER,
     ATTR_POWER_OUTPUT,
     ATTR_RECHARGE_RATE,
-    ATTR_RIG_SIZE,
     ATTR_RIG_SLOTS,
     ATTR_SCAN_GRAVIMETRIC,
     ATTR_SCAN_LADAR,
@@ -109,7 +107,6 @@ from subsystems.fitting.sde_store import (
     CAT_IMPLANT,
     CAT_MODULE,
     CAT_SHIP,
-    CAT_SKILL,
     CAT_SUBSYSTEM,
     EFF_ONLINE,
     REQUIRED_SKILL_ATTRS,
