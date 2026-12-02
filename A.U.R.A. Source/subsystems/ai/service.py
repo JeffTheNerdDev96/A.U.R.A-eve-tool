@@ -54,7 +54,7 @@ class AISubsystem(BaseSubsystem):
         return super().stop()
 
     def generate_response(self, request: InferenceRequest) -> InferenceResult:
-        """Runs inference generation, emitting token events and completion event."""
+        """Run inference generation, collect streamed tokens, and publish InferenceCompletedEvent."""
         tokens: List[str] = []
         tokens_per_sec = 0.0
         total_tokens = 0

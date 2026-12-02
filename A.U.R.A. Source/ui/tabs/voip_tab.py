@@ -20,8 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-VOIP Tab, part 1: session header, channel tree, and audio controls.
-Alliance Mumble voice with ephemeral credentials and push-to-talk audio.
+VOIP Tab: alliance Mumble session header, channel tree, push-to-talk audio controls, and channel text stream (ephemeral credentials).
 """
 
 from __future__ import annotations
@@ -360,8 +359,8 @@ class VOIPTabWidget(QWidget):
         self.audio.set_volumes(self.in_slider.value(), self.out_slider.value())
         if not is_opus_available():
             self._append_system_notice(
-                "Opus codec missing: voice disabled until tools/fetch_voip_runtime.py provisions voip_runtime/opus.dll. "
-                "Channel text still works once connected."
+                "Native Opus codec library missing: Mumble connections require voip_runtime/opus.dll on Windows "
+                "(or system libopus on Linux)."
             )
         else:
             self._append_system_notice("VOIP ready. Enter alliance Mumble host and pilot name to connect.")

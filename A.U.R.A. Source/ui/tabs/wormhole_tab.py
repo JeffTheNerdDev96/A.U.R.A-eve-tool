@@ -617,7 +617,10 @@ class WormholeTabWidget(QWidget):
             self.sys_conn_lbl.setText("")
             return
 
-        self.active_sys_lbl.setText(f"📡 <b>System: <span style='color:{ACCENT};'>{node.system_name}</span> ({node.system_class.value})</b>")
+        from core.input_safety import escape_html
+        self.active_sys_lbl.setText(
+            f"📡 <b>System: <span style='color:{ACCENT};'>{escape_html(node.system_name)}</span> ({escape_html(node.system_class.value)})</b>"
+        )
 
         inbound_conn = next((c for c in chain.connections if c.target_system == self.selected_system), None)
         if self.selected_system == chain.home_system:
@@ -626,9 +629,9 @@ class WormholeTabWidget(QWidget):
             _, m_col = format_mass_state(inbound_conn.mass_state)
             _, l_col = format_lifetime_state(inbound_conn.lifetime_state)
             self.sys_conn_lbl.setText(
-                f"🔗 Linked from <b>{inbound_conn.source_system}</b> via <b>{inbound_conn.wormhole_type or 'K162'}</b>  ·  "
-                f"Mass: <span style='color:{m_col}; font-weight:bold;'>{inbound_conn.mass_state.value}</span>  ·  "
-                f"Life: <span style='color:{l_col}; font-weight:bold;'>{inbound_conn.lifetime_state.value}</span>"
+                f"🔗 Linked from <b>{escape_html(inbound_conn.source_system)}</b> via <b>{escape_html(inbound_conn.wormhole_type or 'K162')}</b>  ·  "
+                f"Mass: <span style='color:{m_col}; font-weight:bold;'>{escape_html(inbound_conn.mass_state.value)}</span>  ·  "
+                f"Life: <span style='color:{l_col}; font-weight:bold;'>{escape_html(inbound_conn.lifetime_state.value)}</span>"
             )
         else:
             self.sys_conn_lbl.setText("")

@@ -20,9 +20,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Combat & Threat HUD Tab for A.U.R.A. v0.7.1-alpha.6.
-Displays real-time rolling 10s/30s/60s incoming and outgoing DPS gauges,
-4-layer damage profiles (EM/Thermal/Kinetic/Explosive), active EWAR threat cards,
+Combat & Threat HUD Tab for A.U.R.A.
+Displays real-time 10s/peak incoming and outgoing DPS, a 60s 4-layer incoming damage profile (EM/Thermal/Kinetic/Explosive), active EWAR threat cards,
 live gamelog combat feed, and seamless neural counter-tactics handover.
 """
 from __future__ import annotations

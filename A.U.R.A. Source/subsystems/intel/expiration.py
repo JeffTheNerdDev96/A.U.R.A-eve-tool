@@ -47,6 +47,8 @@ class StaleIntelManager:
     system threat levels as intel reports age out.
     """
 
+    MAX_ACTIVE_REPORTS_PER_SYSTEM = 200
+
     def __init__(self, expiration_seconds: float = 900.0):  # Default 15 minutes
         self.expiration_seconds = expiration_seconds
         self._system_statuses: Dict[str, ThreatStatus] = {}
@@ -58,16 +60,24 @@ class StaleIntelManager:
             self._system_statuses[system_name] = ThreatStatus(system_name=system_name)
 
         status = self._system_statuses[system_name]
+        now = time.time()
 
         if report.is_clear:
             status.active_reports.clear()
             status.threat_level = "CLEAR"
             status.hostile_count = 0
         else:
+            # Prune expired reports and cap per-system history.
+            status.active_reports = [
+                r for r in status.active_reports
+                if (now - r.created_at) < self.expiration_seconds
+            ]
             status.active_reports.append(report)
+            if len(status.active_reports) > self.MAX_ACTIVE_REPORTS_PER_SYSTEM:
+                status.active_reports = status.active_reports[-self.MAX_ACTIVE_REPORTS_PER_SYSTEM:]
             _recompute_status(status)
 
-        status.last_updated = time.time()
+        status.last_updated = now
         return status
 
     def prune_expired(self, current_time: Optional[float] = None) -> List[str]:

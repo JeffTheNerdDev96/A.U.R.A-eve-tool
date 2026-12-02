@@ -24,20 +24,25 @@ setlocal
 cd /d "%~dp0.."
 
 set "SOURCE_DIR=%~dp0.."
+set "AURA_VERSION=v1.0-beta"
+for /f "tokens=2 delims==" %%A in ('findstr /r "^VERSION *= *" "%SOURCE_DIR%\core\version.py" 2^>nul') do (
+    for /f "tokens=1 delims= " %%B in ("%%~A") do set "AURA_VERSION=%%~B"
+)
 set PYTHONUTF8=1
 set PYTHONIOENCODING=utf-8
 set PYTHONDONTWRITEBYTECODE=1
-title Adaptive Underworld Recon Array (A.U.R.A.) - v0.7.1-alpha.6
+set PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+title Adaptive Underworld Recon Array (A.U.R.A.) - %AURA_VERSION%
 
 cls
 echo ===================================================================
-echo   [+] Adaptive Underworld Recon Array (A.U.R.A.) - v0.7.1-alpha.6
+echo   [+] Adaptive Underworld Recon Array (A.U.R.A.) - %AURA_VERSION%
 echo   Angel Cartel Cybernetics Division
 echo ===================================================================
 echo.
 
-if exist "%SOURCE_DIR%\A.U.R.A.-v0.7.1-alpha.6.exe" (
-    start "" /d "%SOURCE_DIR%" "%SOURCE_DIR%\A.U.R.A.-v0.7.1-alpha.6.exe"
+if exist "%SOURCE_DIR%\A.U.R.A.-%AURA_VERSION%.exe" (
+    start "" /d "%SOURCE_DIR%" "%SOURCE_DIR%\A.U.R.A.-%AURA_VERSION%.exe"
     exit /b 0
 )
 if exist "%SOURCE_DIR%\A.U.R.A.exe" (
@@ -63,7 +68,7 @@ if exist "%SOURCE_DIR%\runtime\python.exe" (
     goto :LAUNCH
 )
 
-echo [X] Python 3.12+ was not found. Run AURA_Setup_v0.7.1-alpha.6.exe or "bat scripts for install\install_auto.bat"
+echo [X] Python 3.12+ was not found. Run AURA_Setup_%AURA_VERSION%.exe or "bat scripts for install\install_auto.bat"
 pause
 exit /b 1
 

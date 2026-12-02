@@ -22,7 +22,7 @@
 """
 A.U.R.A. VOIP (Mumble) Native Runtime Helper.
 Registers the provisioned Opus codec DLL directory before pymumble import.
-Importing this module has no side effects beyond PATH / DLL registration.
+Sets PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python on import for legacy pymumble protobuf stubs.
 """
 
 from __future__ import annotations
@@ -38,10 +38,9 @@ _DLL_DIR_HANDLES: list = []
 
 
 def get_voip_runtime_dir() -> str:
-    """Absolute path of the VOIP native runtime directory."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    source_dir = os.path.dirname(os.path.dirname(here))
-    return os.path.join(source_dir, "voip_runtime")
+    """Absolute path of the VOIP native runtime directory (frozen-safe via core.paths)."""
+    from core.paths import get_app_root
+    return os.path.join(get_app_root(), "voip_runtime")
 
 
 def ensure_opus_dll_path() -> str | None:
@@ -68,9 +67,14 @@ def ensure_opus_dll_path() -> str | None:
 
 
 def is_opus_available() -> bool:
-    """True when opus.dll exists and ctypes can resolve the 'opus' library."""
+    """True when a usable Opus codec library can be resolved on the host."""
     if sys.platform != "win32":
-        return False
+        # POSIX (Linux): rely on system libopus (Debian/Ubuntu 'libopus0', Fedora/Arch/openSUSE 'opus'/'libopus0').
+        try:
+            from ctypes.util import find_library
+            return find_library("opus") is not None
+        except Exception:
+            return False
     dll_path = os.path.join(get_voip_runtime_dir(), "opus.dll")
     if not (os.path.isfile(dll_path) and os.path.getsize(dll_path) > 1024):
         return False

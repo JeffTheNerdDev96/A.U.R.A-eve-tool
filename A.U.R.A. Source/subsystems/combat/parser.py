@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-EVE Online Gamelog Combat & Mining Log Parser for A.U.R.A. v0.7.1-alpha.6.
+EVE Online Gamelog Combat & Mining Log Parser for A.U.R.A.
 Parses raw combat and mining lines from EVE Online Gamelogs with zero external API calls.
 Extracts damage amounts, 4-tier damage profiles (EM/Therm/Kin/Exp), active EWAR events,
 ship destructions, and mining extraction volumes.
@@ -206,8 +206,9 @@ class CombatLogParser:
 
     @staticmethod
     def _parse_timestamp(time_str: str) -> float:
+        # EVE gamelogs use UTC; fall back to local time if within 5 min of wall clock (e.g., local test logs).
         try:
-            # Fast-path integer slicing: avoids strptime regex & format-string overhead (~3.4x faster)
+            # Fast-path integer slicing for standard YYYY.MM.DD HH:MM:SS timestamps
             if (len(time_str) >= 19 and time_str[4] == "." and time_str[7] == "."
                     and time_str[10] == " " and time_str[13] == ":" and time_str[16] == ":"):
                 year = int(time_str[:4])
@@ -229,8 +230,6 @@ class CombatLogParser:
             utc_ts = float(calendar.timegm(st))
             now = time.time()
             loc_ts = float(time.mktime(st))
-            # EVE Online gamelogs record timestamps in UTC (EVE Time).
-            # If the timestamp was generated locally in tests/tools (matches local time closely):
             if abs(now - loc_ts) <= 300 and abs(now - utc_ts) > abs(now - loc_ts):
                 return loc_ts
             return utc_ts
@@ -598,7 +597,12 @@ class CombatLogParser:
         if not m:
             m = _RE_MINED_2.search(clean_body)
         if m:
-            units = max(1, int(round(parse_float_safe(m.group(1)))))
+            raw_units = m.group(1).strip().replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+            # EVE mined unit counts are always whole integers; European dot-thousands like "1.200" = 1200
+            if re.match(r"^\d{1,3}(?:\.\d{3})+$", raw_units):
+                units = max(1, int(raw_units.replace(".", "")))
+            else:
+                units = max(1, int(round(parse_float_safe(raw_units))))
             ore_name = m.group(2).strip()
             ore_lower = ore_name.lower()
             unit_vol = _ORE_VOLUMES.get(ore_lower)

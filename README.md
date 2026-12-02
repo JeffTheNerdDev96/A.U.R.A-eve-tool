@@ -1,6 +1,6 @@
 # Adaptive Underworld Recon Array (A.U.R.A.)
 
-**v0.7.1-alpha.6** — unofficial New Eden tactical companion. Designed with a 100% No-ESI, offline-first architecture: A.U.R.A. operates with local neural reasoning, local log tailing, clipboard parsing, and offline SDE Dogma datasets, with optional opt-in network connectivity for Alliance XMPP communications and Mumble voice comms. No cloud telemetry. Zero ESI calls.
+**v1.0-beta** — unofficial New Eden all-in-one tactical companion. Designed with a 100% No-ESI, offline-first architecture: A.U.R.A. operates with local log tailing, clipboard parsing, offline SDE Dogma & market datasets, and a local **Microsoft Phi-4 Mini** EVE Online copilot companion, with optional opt-in network connectivity for Alliance XMPP communications and Mumble voice comms. No cloud telemetry. Zero ESI calls.
 
 **EVE Online**, the **EVE logo**, and related marks are trademarks of **Fenris Creations** (FC Games / formerly CCP Games / CCP hf). All rights are reserved worldwide. All other trademarks are the property of their respective owners. EVE Online, the EVE logo, and all associated logos, designs, artwork, screenshots, character models, hulls, storylines, world lore, and game mechanics are the intellectual property of Fenris Creations.
 
@@ -8,9 +8,11 @@ A.U.R.A. is an unofficial, community-developed, fan-made tactical companion. It 
 
 ---
 
-Windows client support: Works with Steam Proton 11+ (verified on Ubuntu 24.04 and Fedora 43).
+Windows & Proton support: Verified on native Windows 10/11 and **Steam Proton 11+** (Ubuntu 24.04 / Fedora 43).
 
-Linux edition: https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux (native Linux environments only).
+Native Linux support *(Experimental)*: Unified directly in this repository under [`linux/`](linux/README.md) (`./linux/install.sh` for Debian/Ubuntu, Fedora, Arch, and openSUSE — sharing the same `A.U.R.A. Source/` codebase).
+
+**Other Active Supported Edition (Rust, No-AI / No-LLM):** [Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array) — a Rust implementation based on this repository, built **without AI and without LLM integration** for pilots who want a pure deterministic local EVE Online tactical companion.
 
 ---
 
@@ -36,7 +38,7 @@ A.U.R.A. organizes its tactical suite into eleven specialized desktop tabs:
    * *Security Notice:* XMPP credentials exist strictly in volatile memory for the active session and are **never saved to disk or configuration files**.
 10. **VOIP** — Built-in Mumble client for alliance voice comms (`voip_mumble`). Channel tree with double-click join, hold-to-talk push-to-talk, server-synced mute/deafen, microphone and speaker device selection with live level meters, 48 kHz Opus voice, channel text chat, and Ask A.U.R.A. channel-transcript briefings.  
    * *Security Notice:* Mumble credentials are ephemeral — volatile memory only, wiped on disconnect, **never saved to disk**. Self-signed community servers require an explicit per-session opt-in.
-11. **A.U.R.A. Chat** *(EXPERIMENTAL)* — Local GGUF neural reasoning core powered by `llama.cpp`. Serves as an onboard tactical assistant for combat briefings, live telemetry snapshots, document parsing, and screenshot OCR. The installer bundles **Phi-4 Mini (4-bit Q4_K_M)** for local execution. A custom tactical fine-tune (`AURA-Eve-Tactical-Instruct-3.8B`) is planned and is **not** the runtime default.
+11. **A.U.R.A. Chat** — Local EVE Online copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** via `llama.cpp`. Runs entirely on your local system (**CPU, NVIDIA CUDA, or Vulkan** on AMD/Intel GPUs) for tactical briefings, live telemetry snapshots, fitting/D-Scan reviews, document parsing, and screenshot OCR. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is the sole supported local copilot model.
 
 User operations: [USER_GUIDE.md](USER_GUIDE.md). Code internals & architecture: [DEVELOPER.md](DEVELOPER.md). Security & privacy policy: [SECURITY.md](SECURITY.md). Legal terms & disclaimers: [LEGAL.md](LEGAL.md). Release notes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -46,20 +48,27 @@ Operations captions live in [USER_GUIDE.md](USER_GUIDE.md). Tab order matches th
 
 <table>
 <tr>
-<td align="center"><b>Live Intel Radar</b><br><img src="docs/assets/live-intel-radar-v0.5.0-alpha.1.png" alt="Live Intel Radar" width="420"></td>
-<td align="center"><b>D-Scan</b><br><img src="docs/assets/dscan-tool-v0.5.0-alpha.1.png" alt="D-Scan" width="420"></td>
+<td align="center"><b>Live Intel Radar</b><br><img src="docs/assets/live-intel-radar-v1.0-beta.png" alt="Live Intel Radar" width="420"></td>
+<td align="center"><b>Combat &amp; Threat HUD</b><br><img src="docs/assets/combat-hud-v1.0-beta.png" alt="Combat &amp; Threat HUD" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>Composition</b><br><img src="docs/assets/comp-tool-v0.5.0-alpha.1.png" alt="Composition" width="420"></td>
-<td align="center"><b>Map</b><br><img src="docs/assets/map-tool-v0.5.0-alpha.1.png" alt="Map" width="420"></td>
+<td align="center"><b>D-Scan</b><br><img src="docs/assets/dscan-tool-v1.0-beta.png" alt="D-Scan" width="420"></td>
+<td align="center"><b>Composition</b><br><img src="docs/assets/comp-tool-v1.0-beta.png" alt="Composition" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>Anokis</b><br><img src="docs/assets/wh-tool-v0.5.0-alpha.1.png" alt="Anokis" width="420"></td>
-<td align="center"><b>Fitting</b><br><img src="docs/assets/fitting-tool-v0.5.0-alpha.1.png" alt="Fitting" width="420"></td>
+<td align="center"><b>Map</b><br><img src="docs/assets/map-tool-v1.0-beta.png" alt="Map" width="420"></td>
+<td align="center"><b>Anokis</b><br><img src="docs/assets/wh-tool-v1.0-beta.png" alt="Anokis" width="420"></td>
 </tr>
 <tr>
-<td align="center"><b>XMPP</b><br><img src="docs/assets/xmpp-tool-v0.5.0-alpha.1.png" alt="XMPP" width="420"></td>
-<td align="center"><b>A.U.R.A. Chat</b><br><img src="docs/assets/chat-tool-v0.5.0-alpha.1.png" alt="A.U.R.A. Chat" width="420"></td>
+<td align="center"><b>Utilities</b><br><img src="docs/assets/utilities-tool-v1.0-beta.png" alt="Utilities" width="420"></td>
+<td align="center"><b>Fitting</b><br><img src="docs/assets/fitting-tool-v1.0-beta.png" alt="Fitting" width="420"></td>
+</tr>
+<tr>
+<td align="center"><b>XMPP</b><br><img src="docs/assets/xmpp-tool-v1.0-beta.png" alt="XMPP" width="420"></td>
+<td align="center"><b>VOIP</b><br><img src="docs/assets/voip-tool-v1.0-beta.png" alt="VOIP" width="420"></td>
+</tr>
+<tr>
+<td align="center" colspan="2"><b>A.U.R.A. Chat</b><br><img src="docs/assets/chat-tool-v1.0-beta.png" alt="A.U.R.A. Chat" width="420"></td>
 </tr>
 </table>
 
@@ -68,7 +77,7 @@ Operations captions live in [USER_GUIDE.md](USER_GUIDE.md). Tab order matches th
 ## Offline-First Architecture
 
 A.U.R.A. is engineered so that it **can be used as an offline-only app**:
-* **Local Neural Inference:** Large language models run entirely locally via CPU, NVIDIA CUDA, AMD Vulkan, or Intel NPU coprocessors. Zero prompts or chat histories are sent to remote APIs.
+* **Local Neural Inference:** Microsoft Phi-4 Mini GGUF inference runs entirely locally via `llama.cpp` on CPU, NVIDIA CUDA, or Vulkan (AMD/Intel GPUs). Zero prompts or chat histories are sent to remote APIs.
 * **Offline SDE Database:** Solar systems, stargates, ship hulls, and dogma attributes are bundled locally in `eve_map.json` and `core/eve_data.py`.
 * **Passive Local Log Tailing:** Intel feeds read standard client text logs directly from disk.
 * **Opt-In External Connectivity:** Outbound network connections are strictly opt-in and restricted to user-configured Alliance XMPP servers and Mumble voice servers. If not configured, the app operates completely offline in closed local compute mode.
@@ -82,14 +91,19 @@ git clone https://github.com/JeffTheNerdDev96/A.U.R.A-eve-tool.git
 cd A.U.R.A-eve-tool
 ```
 
+**Windows:**
 1. `A.U.R.A. Source/bat scripts for install/install_auto.bat` (or a named hardware script in that folder).
 2. `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`)
 
-Standalone: `AURA_Setup_v0.7.1-alpha.6.exe` (multi-system installer with clean upstream provisioning).
+**Native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE)*:**
+1. `./linux/install.sh`
+2. `./linux/run_aura.sh` (or `aura` from your terminal / desktop application menu)
+
+Standalone installer: `AURA_Setup_v1.0-beta.exe` (with `AURA_Setup_v1.0-beta.exe.sha256` / `SHA256SUMS.txt` verification).
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 
-VOIP voice requires the Opus codec DLL. If voice is unavailable, run `tools/fetch_voip_runtime.py` to provision `voip_runtime/opus.dll` (text-only mode is unaffected).
+Mumble VOIP connections require the native Opus codec library (`A.U.R.A. Source/voip_runtime/opus.dll` on Windows, or system `libopus` installed via `./linux/install.sh` on Linux). Without it, Mumble connections cannot be initialized.
 
 ---
 
@@ -108,12 +122,12 @@ Adaptive Underworld Recon Array (A.U.R.A.) is free and open-source software dist
 
 ---
 
-## AI-Assisted Development & Quality Assurance (v0.7.1-alpha.1+)
+## AI-Assisted Development & Quality Assurance
 
 **AI is intended to supplement, not replace, development and testing.**
 
-A.U.R.A. is an all-in-one tool with 11 major features and about 60,000 lines of custom code. As a solo developer, I use AI-assisted code review, edge-case testing, and validation together with custom debugging scripts and automated test suites to look for bugs, regressions, and performance issues.
+A.U.R.A. is an all-in-one tool with 11 major features and about 55,000 lines of custom code. As a solo developer, I use AI-assisted code review, edge-case testing, and validation together with custom debugging scripts and automated test suites to look for bugs, regressions, and performance issues.
 
-From v0.7.1-alpha.1 onward, each release includes an additional AI-assisted review. Suggested fixes and tests are checked in the source, reproduced, and run through the existing validation tools before they are applied.
+Each release undergoes an AI-assisted adversarial audit and verification pass. Suggested fixes and tests are checked in the source, reproduced, and run through the existing validation tools before they are applied.
 
 Local AI-tool configuration and working files, including the `.agents/` directory, are listed in `.gitignore`. They are not part of the tracked source.

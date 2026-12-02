@@ -14,7 +14,7 @@ A clear and concise summary of the issue encountered.
 
 ## 🔁 Steps to Reproduce
 1. Launch A.U.R.A.
-2. Navigate to tab: `[e.g., Live Intel Radar / D-Scan / Composition / Map / Anokis / Fitting / XMPP / A.U.R.A. Chat]`
+2. Navigate to tab: `[e.g., Live Intel Radar / Combat & Threat HUD / D-Scan / Composition / Map / Anokis / Utilities / Fitting / XMPP / VOIP / A.U.R.A. Chat]`
 3. Perform action: `[e.g., Pasted D-Scan / Uploaded Screenshot / Calculated Route]`
 4. See error or unexpected behavior: `[e.g., UI freeze, error box, crash]`
 
@@ -32,21 +32,21 @@ Please complete the checklist below:
 - **Operating System**:
   - [ ] Windows 11 (64-bit)
   - [ ] Windows 10 (64-bit)
-  - [ ] Fedora Linux (39 / 40 / 41)
-  - [ ] Ubuntu / Debian Linux (22.04 / 24.04 LTS)
-  - [ ] Arch Linux / Other Linux
-- **A.U.R.A. Release**: `[e.g., v0.7.1-alpha.6]`
+  - [ ] Fedora Linux (41 / 42 / 43)
+  - [ ] Ubuntu / Debian Linux (22.04 / 24.04 LTS / Debian 12–13)
+  - [ ] Arch Linux
+  - [ ] openSUSE Linux (Tumbleweed / Leap)
+  - [ ] Other Linux
+- **A.U.R.A. Release**: `[e.g., v1.0-beta]`
 - **Installation Method**:
-  - [ ] Windows Installer (`AURA_Setup_v0.7.1-alpha.6.exe`)
-  - [ ] Linux Standalone Bundle (see [Linux edition](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux))
+  - [ ] Windows Installer (`AURA_Setup_v1.0-beta.exe` — when released)
+  - [ ] Steam Proton 11+ / Wine Layer (Windows build on Linux)
+  - [ ] Native Linux Unified Installer (`linux/install.sh` — Debian/Ubuntu, Fedora, Arch, openSUSE)
   - [ ] Source / Developer Checkout (`run.bat` or `app.py`)
-- **Hardware Acceleration Profile**:
+- **Hardware Acceleration Profile (`llama.cpp`):**
   - [ ] NVIDIA CUDA (Dedicated GPU)
-  - [ ] AMD Radeon / Vulkan (Dedicated GPU)
-  - [ ] AMD Radeon / DirectML (Integrated APU)
-  - [ ] Intel Arc / Iris Xe (Vulkan / OpenVINO)
-  - [ ] Intel NPU (AI Boost Level Zero)
-  - [ ] AMD Ryzen AI NPU (XDNA)
+  - [ ] AMD Radeon Vulkan (Dedicated GPU / Integrated APU)
+  - [ ] Intel Arc / Iris Xe Vulkan (+ optional OpenVINO probe)
   - [ ] CPU Vector Mesh (No GPU offload)
 
 ---

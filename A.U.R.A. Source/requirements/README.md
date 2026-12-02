@@ -1,8 +1,8 @@
-# A.U.R.A. v0.7.1-alpha.6 — Multi-Vendor Hardware Acceleration Ecosystem
+# A.U.R.A. v1.0-beta — Multi-Vendor Hardware Acceleration Ecosystem
 
 Feature documentation: [USER_GUIDE.md](../../USER_GUIDE.md) in the repository root.
 
-Adaptive Underworld Recon Array (A.U.R.A.) features dynamic, vendor-agnostic hardware routing supporting **Intel NPUs/GPUs**, **AMD Ryzen AI NPUs**, **AMD Radeon GPUs**, **NVIDIA CUDA**, and **CPU Vector Mesh** computing.
+Adaptive Underworld Recon Array (A.U.R.A.) features dynamic, vendor-agnostic hardware routing for local **Microsoft Phi-4 Mini** GGUF inference via `llama.cpp` (**NVIDIA CUDA**, **Vulkan** on AMD/Intel GPUs, and **CPU Vector Mesh**), plus optional device-probing packages for Intel OpenVINO and AMD DirectML. Shared cross-platform dependencies live in `requirements-base.txt` (used by both Windows scripts and `linux/install.sh`).
 
 Setup writes `hardware_profile.json` in this folder. At runtime, the engine **masks live PnP devices to that profile** so routing matches what you installed.
 
@@ -70,7 +70,7 @@ OS GPU/NPU drivers are **checked and linked**, never silently installed.
 
 ## Automatic compose
 
-`install_auto.bat` (also used by `run.bat` self-heal) picks one GGUF wheel (CUDA > Vulkan dGPU > Vulkan iGPU > CPU) and adds NPU extras when an Intel or AMD NPU is present. Typical Intel Core Ultra: Vulkan llama **plus** OpenVINO NPU.
+`install_auto.bat` picks one GGUF wheel (CUDA > Vulkan dGPU > Vulkan iGPU > CPU) and adds NPU extras when an Intel or AMD NPU is present. Typical Intel Core Ultra: Vulkan llama **plus** OpenVINO NPU.
 
 ---
 

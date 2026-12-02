@@ -196,7 +196,12 @@ class DScanParser:
         m_m = _RE_DIST_M.search(clean)
         if m_m and not m_km and not m_au:
             try:
-                m_val = parse_float_safe(m_m.group(1))
+                raw_m = m_m.group(1).strip().replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
+                # EVE D-Scan distances in meters are whole integers; European dot-thousands like "1.500 m" = 1500 m
+                if re.match(r"^\d{1,3}(?:\.\d{3})+$", raw_m):
+                    m_val = float(raw_m.replace(".", ""))
+                else:
+                    m_val = parse_float_safe(raw_m)
                 km_val = m_val / 1000.0
                 if km_val <= 20:
                     return f"{m_val:,.0f} m", "Point Range (<= 20 km)", km_val

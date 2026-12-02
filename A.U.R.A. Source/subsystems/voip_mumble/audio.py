@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-A.U.R.A. VOIP Qt Audio Engine, part 1: device capture and playback pumps.
+A.U.R.A. VOIP Qt Audio Engine: device capture and playback pumps.
 48kHz mono s16 PCM between QtMultimedia devices and the Mumble adapter.
 """
 

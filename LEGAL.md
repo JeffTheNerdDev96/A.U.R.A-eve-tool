@@ -1,7 +1,7 @@
 # Legal, Terms of Use, Regulatory Compliance & Operational Disclaimers
 # Adaptive Underworld Recon Array (A.U.R.A.)
 
-Product Version: `v0.7.1-alpha.6`
+Product Version: `v1.0-beta`
 Lead Architect & Maintainer: **JeffTheNerdDev96**
 
 > **Legal Construction Note:** For the purposes of this document, the title *Adaptive Underworld Recon Array* may and will be abbreviated interchangeably as **A.U.R.A.** throughout all terms, conditions, disclaimers, and operational clauses below.
@@ -13,9 +13,9 @@ Lead Architect & Maintainer: **JeffTheNerdDev96**
 A.U.R.A. source code is licensed under the **[GNU Affero General Public License Version 3 (AGPL-3.0)](LICENSE.txt)**. Specific bundled assets and dependencies are governed by their respective independent licenses:
 
 * **Application Core:** Licensed under **GNU AGPLv3**.
-* **Third-Party Dependencies:** Libraries utilized by this runtime (e.g., NumPy, PyQt6, psutil, Pillow, winocr, pypdf, python-docx, openpyxl) are governed by their respective upstream licenses (MIT, BSD-3-Clause, LGPLv3, Apache 2.0).
+* **Third-Party Dependencies:** Libraries utilized by this runtime (e.g., NumPy, PyQt6, pymumble, psutil, Pillow, winocr, pypdf, python-docx, openpyxl) are governed by their respective upstream licenses (MIT, BSD-3-Clause, GPL-3.0, LGPLv3, Apache 2.0).
 * **Typography Assets:** Typefaces bundled within this application (including the Orbitron Font Family) are distributed under the **SIL Open Font License 1.1 (OFL-1.1)**. The original OFL license text and copyright notices are preserved intact within the distribution package (`Orbitron-OFL.txt`).
-* **Neural Model Weights & Quantizations:** The bundled runtime uses Microsoft **Phi-4 Mini Instruct** (Q4_K_M GGUF). The specialized `AURA-Eve-Tactical-Instruct-3.8B` fine-tune is a planned weight set, not the default loaded model. Both the base weights and any future fine-tune remain distributed independently under their own permissive terms (MIT / Apache-2.0) and are legally decoupled from the AGPLv3 application codebase.
+* **Neural Model Weights & Quantizations:** The local copilot runtime uses **Microsoft Phi-4 Mini Instruct** (`Q4_K_M` GGUF) as its sole supported local model (no custom fine-tuned model is distributed at this time). Model weights remain distributed independently under their own permissive license (MIT) and are legally decoupled from the AGPLv3 application codebase.
 
 ---
 

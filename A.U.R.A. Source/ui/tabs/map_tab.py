@@ -801,7 +801,10 @@ class MapTabWidget(QWidget):
 
         route = self.map_subsystem.plan_route(orig_str, dest_str, avoid_systems=avoid_list)
         if not route:
-            self.route_summary_lbl.setText(f"<span style='color:#f87171;'>No route found between '{orig_str}' and '{dest_str}'.</span>")
+            from core.input_safety import escape_html
+            self.route_summary_lbl.setText(
+                f"<span style='color:#f87171;'>No route found between '{escape_html(orig_str)}' and '{escape_html(dest_str)}'.</span>"
+            )
             return
         self._apply_route(route)
 

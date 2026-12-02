@@ -29,6 +29,7 @@ and heuristic New Eden fleet broadcast ping extraction.
 from __future__ import annotations
 
 import base64
+import platform
 import queue
 import re
 import socket
@@ -73,8 +74,8 @@ _RE_LOCATION = re.compile(
 _RE_PAP = re.compile(r"(?:PAP(?:\s*TYPE)?|FATIGUE|LINK)\s*:\s*(https?://[^\s]+|[A-Za-z0-9\- ]+)", re.IGNORECASE)
 _RE_MUMBLE = re.compile(r"(?:COMMS?|MUMBLE|TS3?|VOICE)\s*:\s*([^\n\r]+)", re.IGNORECASE)
 
-# Bound stream parsing so a hostile or broken server cannot grow RAM / pin CPU.
 _WORKER_JOIN_SEC = XMPP_JOIN_MS / 1000.0
+# Bound stream parsing so a hostile or broken server cannot grow RAM / pin CPU.
 _MAX_RECV_BUFFER = 1 * 1024 * 1024
 _MAX_HANDSHAKE_BUFFER = 256 * 1024
 _MAX_STANZA_CHARS = 256 * 1024
@@ -151,7 +152,7 @@ def parse_broadcast_ping(raw_body: str) -> XMPPBroadcastPing | None:
         for tok in tokens:
             cleaned = tok.strip()
             if cleaned and len(cleaned) >= 3:
-                # Validate hull name against SDE database
+                # Normalize to canonical ship name if found in SDE.
                 ship_data = lookup_ship(cleaned)
                 if isinstance(ship_data, dict):
                     doctrine_ships.append(ship_data.get("name") or ship_data.get("canonical_name") or cleaned)
@@ -286,15 +287,12 @@ class XMPPProtocolAdapter:
         except queue.Full:
             pass
 
+        # Unblock recv() immediately so disconnect does not stall the UI thread.
+        self._close_socket()
         worker = self._worker_thread
         on_worker = worker is not None and threading.current_thread() is worker
         if worker is not None and worker.is_alive() and not on_worker:
-            worker.join(timeout=_WORKER_JOIN_SEC)
-
-        # Unblock a stuck recv() if the worker did not exit on its own.
-        self._close_socket()
-        if worker is not None and worker.is_alive() and not on_worker:
-            worker.join(timeout=1.0)
+            worker.join(timeout=0.5)
 
         if not on_worker:
             self._worker_thread = None
@@ -412,7 +410,7 @@ class XMPPProtocolAdapter:
         """
         Creates a hardened SSLContext enforcing modern TLS 1.2+ encryption.
         Explicitly disallows deprecated legacy protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1)
-        and weak ciphers to prevent downgrade attacks and satisfy CodeQL security rules.
+        and weak ciphers to prevent downgrade attacks.
         """
         ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -469,14 +467,13 @@ class XMPPProtocolAdapter:
             cfg = self.config
             host = cfg.host_override.strip() if cfg.host_override.strip() else cfg.domain
             port = cfg.port
-            is_direct_tls = (port == 5223) or (cfg.use_tls and port != 5222 and not cfg.host_override)
+            is_direct_tls = cfg.direct_tls if cfg.direct_tls is not None else (port == 5223)
 
             try:
-                # 1. Establish TCP socket connection
-                raw_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                # 1. Establish TCP socket connection (IPv4/IPv6 via getaddrinfo)
+                raw_sock = socket.create_connection((host, port), timeout=10.0)
                 self._socket = raw_sock
                 raw_sock.settimeout(10.0)
-                raw_sock.connect((host, port))
 
                 sock: socket.socket | ssl.SSLSocket = raw_sock
 
@@ -513,7 +510,9 @@ class XMPPProtocolAdapter:
                     sock.sendall(stream_header.encode("utf-8"))
                     self._read_until_tag(sock, ["<stream:features", "<features"], timeout=8.0)
 
-                # 5. SASL Authentication (PLAIN)
+                # 5. SASL Authentication (PLAIN) — refuse cleartext credential transmission
+                if not isinstance(sock, ssl.SSLSocket):
+                    raise ssl.SSLError("Refusing SASL PLAIN authentication over an unencrypted connection (TLS required).")
                 self.set_state(XMPPConnectionState.AUTHENTICATING)
                 auth_raw = f"\0{cfg.username}\0{cfg.password}".encode("utf-8")
                 auth_b64 = base64.b64encode(auth_raw).decode("ascii")
@@ -522,7 +521,7 @@ class XMPPProtocolAdapter:
 
                 auth_resp = self._read_until_tag(sock, ["<success", "<failure"], timeout=10.0)
                 if "<failure" in auth_resp:
-                    raise PermissionError(f"Authentication failed: Invalid credentials for JID '{cfg.jid}'")
+                    raise PermissionError("Authentication failed: Invalid XMPP credentials.")
                 if "<success" not in auth_resp:
                     raise ConnectionError(f"Unexpected SASL response: {auth_resp.strip()}")
 
@@ -690,13 +689,23 @@ class XMPPProtocolAdapter:
                 stanza_text = first_tag
                 buffer = buffer[gt + 1 :]
             else:
-                close_tag = f"</{tag_name}>"
-                close_idx = buffer.lower().find(close_tag.lower(), gt + 1)
-                if close_idx == -1:
+                # Depth-counted scan so nested <message>/<iq>/<presence> (e.g. XEP-0280 Carbons) stay intact.
+                tag_re = re.compile(rf"<(/?){re.escape(tag_name)}(?=[\s>/])[^>]*>", re.IGNORECASE)
+                depth = 1
+                end = -1
+                for m_tag in tag_re.finditer(buffer, gt + 1):
+                    tok = m_tag.group(0)
+                    if m_tag.group(1) == "/":
+                        depth -= 1
+                        if depth == 0:
+                            end = m_tag.end()
+                            break
+                    elif not tok.rstrip().endswith("/>"):
+                        depth += 1
+                if end == -1:
                     if len(buffer) > _MAX_STANZA_CHARS:
                         raise ConnectionError("Incomplete XMPP stanza exceeded size cap")
                     return buffer
-                end = close_idx + len(close_tag)
                 stanza_text = buffer[:end]
                 buffer = buffer[end:]
 
@@ -709,6 +718,11 @@ class XMPPProtocolAdapter:
 
     def _dispatch_stanza(self, stanza_text: str, sock: socket.socket | ssl.SSLSocket) -> None:
         """Parses a single validated XML stanza and fires relevant callbacks."""
+        # Reject DTD / entity declarations before ElementTree parsing.
+        upper_stanza = stanza_text.upper()
+        if "<!DOCTYPE" in upper_stanza or "<!ENTITY" in upper_stanza:
+            log_soft_failure("XMPPProtocolAdapter._dispatch_stanza.dtd_rejected", ValueError("Rejected XML stanza containing DTD/ENTITY declaration"))
+            return
         try:
             elem = ET.fromstring(stanza_text)
         except ET.ParseError as exc:
@@ -797,10 +811,11 @@ class XMPPProtocolAdapter:
                         log_soft_failure("XMPPProtocolAdapter.iq_pong", exc)
                 elif has_version:
                     # Respond with Software Version
+                    os_name = escape_xml(platform.system() or "Unknown")
                     v_resp = (
                         f"<iq{to_attr} id='{escape_xml(iq_id)}' type='result'>"
                         f"<query xmlns='jabber:iq:version'>"
-                        f"<name>A.U.R.A.</name><version>{VERSION}</version><os>Windows</os>"
+                        f"<name>A.U.R.A.</name><version>{VERSION}</version><os>{os_name}</os>"
                         f"</query></iq>"
                     )
                     try:
@@ -835,13 +850,36 @@ class XMPPProtocolAdapter:
                     except OSError as exc:
                         log_soft_failure("XMPPProtocolAdapter.iq_feature_error", exc)
 
-            # B. Inbound IQ "set" requests (e.g. Roster pushes)
+            # B. Inbound IQ "set" requests (RFC 6121 §2.1.6 authenticated roster pushes only)
             elif iq_type == "set":
-                # Check for roster push
-                for item in elem.findall(".//{*}item"):
+                roster_query = elem.find("{jabber:iq:roster}query")
+                own_bare = (
+                    self._bound_jid.split("/", 1)[0].lower()
+                    if getattr(self, "_bound_jid", "")
+                    else (self.config.jid.split("/", 1)[0].lower() if self.config and self.config.jid else "")
+                )
+                sender_bare = from_jid.split("/", 1)[0].lower() if from_jid else ""
+                is_authorized_roster_push = (
+                    roster_query is not None
+                    and (not sender_bare or (own_bare and sender_bare == own_bare))
+                )
+                if not is_authorized_roster_push:
+                    if iq_id:
+                        err_resp = (
+                            f"<iq{to_attr} id='{escape_xml(iq_id)}' type='error'>"
+                            f"<error type='cancel'><forbidden xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/></error>"
+                            f"</iq>"
+                        )
+                        try:
+                            sock.sendall(err_resp.encode("utf-8"))
+                        except OSError as exc:
+                            log_soft_failure("XMPPProtocolAdapter.iq_set_reject", exc)
+                    return
+
+                for item in roster_query.findall("{jabber:iq:roster}item"):
                     item_jid = item.attrib.get("jid", "")
                     item_name = item.attrib.get("name", "") or item_jid.split("@", 1)[0]
-                    group_elem = item.find("{*}group")
+                    group_elem = item.find("{jabber:iq:roster}group")
                     group_name = group_elem.text.strip() if (group_elem is not None and group_elem.text) else "Pilots"
                     if item_jid:
                         self._roster[item_jid] = XMPPRosterContact(
@@ -852,7 +890,7 @@ class XMPPProtocolAdapter:
                 if self.on_roster_updated and self._roster:
                     self.on_roster_updated(list(self._roster.values()))
 
-                # Acknowledge set
+                # Acknowledge authenticated roster push
                 ack = f"<iq{to_attr} id='{escape_xml(iq_id)}' type='result'/>"
                 try:
                     sock.sendall(ack.encode("utf-8"))

@@ -96,23 +96,31 @@ class LocationTracker:
             if sid and abs(sid) >= 30000000:
                 return self.apply(None, abs(sid))
 
-        m_jump = _RE_JUMPING.search(clean)
-        if m_jump:
-            dest = _strip_token(m_jump.group(2))
-            return self.apply(dest, None)
+        # Only parse jump/local/connecting messages from system or gamelog lines, never player chat.
+        is_system_line = (
+            "eve system >" in clean.lower()
+            or "(none)" in clean.lower()
+            or "(notify)" in clean.lower()
+            or ">" not in clean
+        )
+        if is_system_line:
+            m_jump = _RE_JUMPING.search(clean)
+            if m_jump:
+                dest = _strip_token(m_jump.group(2))
+                return self.apply(dest, None)
 
-        m_local = _RE_LOCAL_CHANGED.search(clean)
-        if m_local:
-            dest = _strip_token(m_local.group(1))
-            dest = _RE_LOCAL_PREFIX.sub("", dest).strip()
-            return self.apply(dest, None)
+            m_local = _RE_LOCAL_CHANGED.search(clean)
+            if m_local:
+                dest = _strip_token(m_local.group(1))
+                dest = _RE_LOCAL_PREFIX.sub("", dest).strip()
+                return self.apply(dest, None)
 
-        m_conn = _RE_CONNECTING.search(clean)
-        if m_conn:
-            dest = _strip_token(m_conn.group(1))
-            if dest.lower() in _SESSION_NOISE:
-                return None
-            return self.apply(dest, None)
+            m_conn = _RE_CONNECTING.search(clean)
+            if m_conn:
+                dest = _strip_token(m_conn.group(1))
+                if dest.lower() in _SESSION_NOISE:
+                    return None
+                return self.apply(dest, None)
 
         return None
 

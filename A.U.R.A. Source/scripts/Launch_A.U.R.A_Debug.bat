@@ -21,10 +21,11 @@
 :: ============================================================================
 cd /d "%~dp0.."
 set PYTHONUTF8=1
+set PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
 if exist "requirements\venv\Scripts\python.exe" (
-  "requirements\venv\Scripts\python.exe" -c "from bootstrap import configure_qt_paths; configure_qt_paths()" && "requirements\venv\Scripts\python.exe" "entry\app.py"
+  "requirements\venv\Scripts\python.exe" "entry\app.py"
 ) else if exist "runtime\python.exe" (
-  "runtime\python.exe" -c "from bootstrap import configure_qt_paths; configure_qt_paths()" && "runtime\python.exe" "entry\app.py"
+  "runtime\python.exe" "entry\app.py"
 ) else (
   echo Python environment not found.
   pause

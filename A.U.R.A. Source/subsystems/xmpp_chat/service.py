@@ -28,6 +28,7 @@ and EventBus cross-subsystem event publishing.
 from __future__ import annotations
 
 from typing import Any, override
+import threading
 import time
 
 from core.base_subsystem import BaseSubsystem
@@ -72,6 +73,7 @@ class XMPPChatSubsystem(BaseSubsystem):
             on_channel_discovered=self._handle_client_channel_discovered,
             on_directory_discovered=self._handle_client_directory_discovered,
         )
+        self._lock = threading.RLock()
         self.active_config: XMPPAccountConfig | None = None
         self.messages: list[XMPPMessage] = []
         self.channels: dict[str, XMPPMUCChannel] = {}
@@ -81,21 +83,22 @@ class XMPPChatSubsystem(BaseSubsystem):
     @override
     def initialize(self) -> bool:
         """Initializes internal collections and default alliance rooms."""
-        self.messages.clear()
-        self.channels.clear()
-        self.directory_rooms.clear()
-        self.roster.clear()
+        with self._lock:
+            self.messages.clear()
+            self.channels.clear()
+            self.directory_rooms.clear()
+            self.roster.clear()
 
-        # Seed standard alliance broadcast channel placeholder
-        default_bcast = XMPPMUCChannel(
-            room_jid="broadcasts@conference.alliance.net",
-            name="Alliance Broadcasts",
-            topic="Official Alliance Strategic Fleet Notifications",
-            auto_join=True,
-            is_broadcast_channel=True,
-            unread_count=0,
-        )
-        self.channels[default_bcast.room_jid] = default_bcast
+            # Seed standard alliance broadcast channel placeholder
+            default_bcast = XMPPMUCChannel(
+                room_jid="broadcasts@conference.alliance.net",
+                name="Alliance Broadcasts",
+                topic="Official Alliance Strategic Fleet Notifications",
+                auto_join=True,
+                is_broadcast_channel=True,
+                unread_count=0,
+            )
+            self.channels[default_bcast.room_jid] = default_bcast
         return True
 
     @override
@@ -107,9 +110,10 @@ class XMPPChatSubsystem(BaseSubsystem):
     def stop(self) -> bool:
         """Disconnects active socket session and purges ephemeral memory."""
         self.disconnect()
-        self.messages.clear()
-        self.directory_rooms.clear()
-        self.active_config = None
+        with self._lock:
+            self.messages.clear()
+            self.directory_rooms.clear()
+            self.active_config = None
         return super().stop()
 
     def connect(self, config: XMPPAccountConfig) -> bool:
@@ -117,55 +121,63 @@ class XMPPChatSubsystem(BaseSubsystem):
         Initiates connection with provided ephemeral account configuration.
         Credentials exist strictly in volatile memory.
         """
-        self.active_config = config
-        # Dynamic seeding for active domain
-        if config.domain:
-            muc_host = f"conference.{config.domain}"
-            bcast_jid = f"broadcasts@{muc_host}"
-            if bcast_jid not in self.channels:
-                self.channels[bcast_jid] = XMPPMUCChannel(
-                    room_jid=bcast_jid,
-                    name=f"{config.domain.split('.', 1)[0].title()} Broadcasts",
-                    topic="Alliance Strategic Broadcasts",
-                    auto_join=True,
-                    is_broadcast_channel=True,
-                )
+        with self._lock:
+            self.active_config = config
+            # Dynamic seeding for active domain
+            if config.domain:
+                muc_host = f"conference.{config.domain}"
+                bcast_jid = f"broadcasts@{muc_host}"
+                if bcast_jid not in self.channels:
+                    self.channels[bcast_jid] = XMPPMUCChannel(
+                        room_jid=bcast_jid,
+                        name=f"{config.domain.split('.', 1)[0].title()} Broadcasts",
+                        topic="Alliance Strategic Broadcasts",
+                        auto_join=True,
+                        is_broadcast_channel=True,
+                    )
         return self.client.connect(config)
 
     def disconnect(self) -> None:
         """Stop the socket worker (joined inside the adapter) and zero in-memory credentials."""
         self.client.disconnect()
         # Adapter also zeros its config; clear the service copy so reconnect cannot reuse it.
-        if self.active_config:
-            self.active_config.password = ""
-        self.active_config = None
+        with self._lock:
+            if self.active_config:
+                self.active_config.password = ""
+            self.active_config = None
 
     def send_message(self, target_jid: str, body: str, is_groupchat: bool = True) -> bool:
         """Sends an outgoing direct or MUC message and registers DM targets."""
+        publish_roster = False
         if not is_groupchat and target_jid:
             bare_target = target_jid.split("/", 1)[0]
-            if bare_target not in self.roster:
-                self.roster[bare_target] = XMPPRosterContact(
-                    jid=bare_target,
-                    name=bare_target.split("@", 1)[0],
-                    group="Direct Messages",
-                    is_direct_chat=True,
-                )
-                self._publish_roster()
+            with self._lock:
+                if bare_target not in self.roster:
+                    self.roster[bare_target] = XMPPRosterContact(
+                        jid=bare_target,
+                        name=bare_target.split("@", 1)[0],
+                        group="Direct Messages",
+                        is_direct_chat=True,
+                    )
+                    publish_roster = True
+        if publish_roster:
+            self._publish_roster()
 
         return self.client.send_message(target_jid, body, is_groupchat=is_groupchat)
 
     def join_room(self, room_jid: str, nickname: str = "") -> bool:
         """Subscribes to an XMPP MUC room."""
         success = self.client.join_room(room_jid, nickname)
-        if success and room_jid not in self.channels:
-            name = room_jid.split("@", 1)[0].replace(".", " ").title()
-            self.channels[room_jid] = XMPPMUCChannel(
-                room_jid=room_jid,
-                name=name,
-                auto_join=True,
-                is_broadcast_channel="broadcast" in room_jid.lower(),
-            )
+        if success:
+            with self._lock:
+                if room_jid not in self.channels:
+                    name = room_jid.split("@", 1)[0].replace(".", " ").title()
+                    self.channels[room_jid] = XMPPMUCChannel(
+                        room_jid=room_jid,
+                        name=name,
+                        auto_join=True,
+                        is_broadcast_channel="broadcast" in room_jid.lower(),
+                    )
         return success
 
     def leave_room(self, room_jid: str) -> bool:
@@ -174,14 +186,16 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def get_messages(self, target_jid: str | None = None) -> list[XMPPMessage]:
         """Returns buffered message history filtered by room JID or direct contact JID."""
+        with self._lock:
+            snapshot = list(self.messages)
         if not target_jid:
-            return list(self.messages)
+            return snapshot
 
         t_clean = target_jid.lower().strip()
         t_bare = t_clean.split("/", 1)[0]
         matched: list[XMPPMessage] = []
 
-        for m in self.messages:
+        for m in snapshot:
             if m.room_jid and m.room_jid.lower() == t_clean:
                 matched.append(m)
             elif not m.room_jid:
@@ -195,19 +209,23 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def get_channels(self) -> list[XMPPMUCChannel]:
         """Returns list of all known MUC channels."""
-        return list(self.channels.values())
+        with self._lock:
+            return list(self.channels.values())
 
     def get_directory_rooms(self) -> list[XMPPMUCChannel]:
         """Returns list of public directory rooms discovered on server."""
-        return list(self.directory_rooms.values())
+        with self._lock:
+            return list(self.directory_rooms.values())
 
     def get_direct_chats(self) -> list[XMPPRosterContact]:
         """Returns active direct chat contacts."""
-        return [c for c in self.roster.values() if c.is_direct_chat or c.group == "Direct Messages"]
+        with self._lock:
+            return [c for c in self.roster.values() if c.is_direct_chat or c.group == "Direct Messages"]
 
     def get_roster(self) -> list[XMPPRosterContact]:
         """Returns active roster contacts."""
-        return list(self.roster.values())
+        with self._lock:
+            return list(self.roster.values())
 
     def inject_simulated_ping(
         self,
@@ -253,8 +271,9 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def _handle_client_state_change(self, state: XMPPConnectionState, error_msg: str) -> None:
         """Handles client connection state updates and publishes to EventBus."""
-        jid = self.active_config.jid if self.active_config else ""
-        server = self.active_config.domain if self.active_config else ""
+        with self._lock:
+            jid = self.active_config.jid if self.active_config else ""
+            server = self.active_config.domain if self.active_config else ""
 
         self.event_bus.publish(
             XMPPConnectionStateChangedEvent(
@@ -267,27 +286,31 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def _handle_client_message(self, message: XMPPMessage) -> None:
         """Appends incoming message to in-memory buffer, registers DMs, and notifies listeners."""
-        self.messages.append(message)
-        if len(self.messages) > self.MAX_HISTORY_MESSAGES:
-            self.messages.pop(0)
+        publish_roster = False
+        with self._lock:
+            self.messages.append(message)
+            if len(self.messages) > self.MAX_HISTORY_MESSAGES:
+                self.messages.pop(0)
 
-        # Update room unread count or direct contact entry
-        if message.room_jid and message.room_jid in self.channels:
-            self.channels[message.room_jid].unread_count += 1
-        elif not message.room_jid and message.sender_jid:
-            bare_sender = message.sender_jid.split("/", 1)[0]
-            if bare_sender in self.roster:
-                self.roster[bare_sender].unread_count += 1
-                self.roster[bare_sender].is_direct_chat = True
-            else:
-                self.roster[bare_sender] = XMPPRosterContact(
-                    jid=bare_sender,
-                    name=message.sender_nick or bare_sender.split("@", 1)[0],
-                    group="Direct Messages",
-                    is_direct_chat=True,
-                    unread_count=1,
-                )
-                self._publish_roster()
+            # Update room unread count or direct contact entry
+            if message.room_jid and message.room_jid in self.channels:
+                self.channels[message.room_jid].unread_count += 1
+            elif not message.room_jid and message.sender_jid:
+                bare_sender = message.sender_jid.split("/", 1)[0]
+                if bare_sender in self.roster:
+                    self.roster[bare_sender].unread_count += 1
+                    self.roster[bare_sender].is_direct_chat = True
+                else:
+                    self.roster[bare_sender] = XMPPRosterContact(
+                        jid=bare_sender,
+                        name=message.sender_nick or bare_sender.split("@", 1)[0],
+                        group="Direct Messages",
+                        is_direct_chat=True,
+                        unread_count=1,
+                    )
+                    publish_roster = True
+        if publish_roster:
+            self._publish_roster()
 
         self.event_bus.publish(
             XMPPMessageReceivedEvent(
@@ -320,15 +343,16 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def _handle_client_room_joined(self, room_jid: str, nickname: str, subject: str) -> None:
         """Handles MUC room join event."""
-        if room_jid not in self.channels:
-            name = room_jid.split("@", 1)[0].replace(".", " ").title()
-            self.channels[room_jid] = XMPPMUCChannel(
-                room_jid=room_jid,
-                name=name,
-                topic=subject,
-                auto_join=True,
-                is_broadcast_channel="broadcast" in room_jid.lower(),
-            )
+        with self._lock:
+            if room_jid not in self.channels:
+                name = room_jid.split("@", 1)[0].replace(".", " ").title()
+                self.channels[room_jid] = XMPPMUCChannel(
+                    room_jid=room_jid,
+                    name=name,
+                    topic=subject,
+                    auto_join=True,
+                    is_broadcast_channel="broadcast" in room_jid.lower(),
+                )
 
         self.event_bus.publish(
             XMPPRoomJoinedEvent(
@@ -340,7 +364,8 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def _handle_client_channel_discovered(self, channel: XMPPMUCChannel) -> None:
         """Handles newly discovered channel (e.g. from bookmarks)."""
-        self.channels[channel.room_jid] = channel
+        with self._lock:
+            self.channels[channel.room_jid] = channel
         self.event_bus.publish(
             XMPPChannelDiscoveredEvent(
                 room_jid=channel.room_jid,
@@ -351,36 +376,42 @@ class XMPPChatSubsystem(BaseSubsystem):
 
     def _handle_client_directory_discovered(self, rooms: list[XMPPMUCChannel]) -> None:
         """Handles public MUC directory discovery."""
-        self.directory_rooms.update({room.room_jid: room for room in rooms})
-        overflow = len(self.directory_rooms) - self.MAX_DIRECTORY_ROOMS
-        if overflow > 0:
-            for room_jid in list(self.directory_rooms)[:overflow]:
-                del self.directory_rooms[room_jid]
+        with self._lock:
+            self.directory_rooms.update({room.room_jid: room for room in rooms})
+            overflow = len(self.directory_rooms) - self.MAX_DIRECTORY_ROOMS
+            if overflow > 0:
+                for room_jid in list(self.directory_rooms)[:overflow]:
+                    del self.directory_rooms[room_jid]
+            room_count = len(self.directory_rooms)
         self.event_bus.publish(
-            XMPPDirectoryDiscoveredEvent(room_count=len(self.directory_rooms))
+            XMPPDirectoryDiscoveredEvent(room_count=room_count)
         )
 
     def _handle_client_roster_updated(self, contacts: list[XMPPRosterContact]) -> None:
         """Handles roster updates."""
-        self.roster.update({contact.jid: contact for contact in contacts})
+        with self._lock:
+            self.roster.update({contact.jid: contact for contact in contacts})
         self._publish_roster()
 
     def _publish_roster(self) -> None:
+        with self._lock:
+            count = len(self.roster)
         self.event_bus.publish(
-            XMPPRosterUpdatedEvent(contacts_count=len(self.roster))
+            XMPPRosterUpdatedEvent(contacts_count=count)
         )
 
     @override
     def get_status(self) -> dict[str, Any]:
         """Returns subsystem telemetry summary."""
-        return {
-            "name": self.name,
-            "running": self._is_running,
-            "connected": self.client.state == XMPPConnectionState.CONNECTED,
-            "state": self.client.state.value,
-            "channels_count": len(self.channels),
-            "directory_count": len(self.directory_rooms),
-            "roster_count": len(self.roster),
-            "buffered_messages": len(self.messages),
-        }
+        with self._lock:
+            return {
+                "name": self.name,
+                "running": self._is_running,
+                "connected": self.client.state == XMPPConnectionState.CONNECTED,
+                "state": self.client.state.value,
+                "channels_count": len(self.channels),
+                "directory_count": len(self.directory_rooms),
+                "roster_count": len(self.roster),
+                "buffered_messages": len(self.messages),
+            }
 

@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Survey Scanner Clipboard Parser & Mining Yield Planner for A.U.R.A. v0.7.1-alpha.6.
+Survey Scanner Clipboard Parser & Mining Yield Planner for A.U.R.A.
 Parses in-game survey scanner results, computes optimal laser cycles,
 depletion timers, extraction rate (m3/hr), and tracks mining session ledgers.
 """
@@ -89,8 +89,8 @@ class SurveyScannerParser:
             if not ore_name or ore_name.lower() in ("ore", "name", "type", "asteroid", "item"):
                 return None
 
-            units_str = parts[1].replace(",", "").replace(".", "").replace("units", "").replace(" ", "").replace("\u00a0", "").replace("\u202f", "").strip()
-            units = int(units_str) if units_str.isdigit() else 0
+            units_raw = parts[1].replace("units", "").strip()
+            units = int(round(parse_float_safe(units_raw))) if units_raw else 0
 
             clean_vol = parts[2].replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
             vol_m = re.search(r"([\d,.]+)", clean_vol)
@@ -110,7 +110,7 @@ class SurveyScannerParser:
 
             return SurveyScannerRock(ore_name, units, volume_m3, dist_km)
 
-        # Regex fallback for space/comma separated lines
+        # Fallback for whitespace-separated lines (non-tab clipboard formats).
         m_regex = re.search(r"([A-Za-z\s]+)\s+([\d,\s\u00a0\u202f]+)\s*(?:units)?\s+([\d,.\s\u00a0\u202f]+)\s*m3", clean, re.IGNORECASE)
         if m_regex:
             ore_name = m_regex.group(1).strip()

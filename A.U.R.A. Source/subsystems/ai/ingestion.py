@@ -24,6 +24,7 @@ Multiformat Tactical Ingestion Engine for EVE Online Adaptive Underworld Recon A
 Handles in-game screenshots (Overviews, D-Scans, Killmails), EFT fits, logs, and tactical briefs.
 """
 import os
+import sys
 from typing import Dict, Any
 from PIL import Image, ImageEnhance
 
@@ -45,7 +46,7 @@ def _finalize_text(text: str) -> str:
 
 
 class ImagePreprocessor:
-    """Hardware-accelerated visual reader and neural OCR processor for EVE screenshots."""
+    """Preprocesses EVE screenshots with Pillow and extracts text via WinOCR (Windows) or pytesseract."""
     
     @staticmethod
     def analyze_image_content(image_path: str) -> Dict[str, Any]:
@@ -71,21 +72,35 @@ class ImagePreprocessor:
             enhancer = ImageEnhance.Contrast(scaled_img)
             enhanced_img = enhancer.enhance(1.3)
             
-            try:
-                import winocr
-                res = winocr.recognize_pil_sync(enhanced_img, 'en')
-                if res and "lines" in res:
-                    for line_dict in res["lines"]:
-                        txt = line_dict.get("text", "").strip()
-                        if txt and txt not in extracted_lines:
-                            extracted_lines.append(txt)
-                elif res and "text" in res:
-                    for line in res["text"].split("\n"):
-                        clean = line.strip()
-                        if clean and clean not in extracted_lines:
-                            extracted_lines.append(clean)
-            except Exception as exc:
-                log_soft_failure("ImagePreprocessor.analyze_image_content.winocr", exc)
+            if sys.platform == "win32":
+                try:
+                    import winocr
+                    res = winocr.recognize_pil_sync(enhanced_img, 'en')
+                    if res and "lines" in res:
+                        for line_dict in res["lines"]:
+                            txt = line_dict.get("text", "").strip()
+                            if txt and txt not in extracted_lines:
+                                extracted_lines.append(txt)
+                    elif res and "text" in res:
+                        for line in res["text"].split("\n"):
+                            clean = line.strip()
+                            if clean and clean not in extracted_lines:
+                                extracted_lines.append(clean)
+                except Exception as exc:
+                    log_soft_failure("ImagePreprocessor.analyze_image_content.winocr", exc)
+
+            # Fallback to pytesseract on POSIX or when WinOCR is unavailable on Windows/Proton
+            if not extracted_lines:
+                try:
+                    import pytesseract
+                    ocr_text = pytesseract.image_to_string(enhanced_img)
+                    if ocr_text:
+                        for line in ocr_text.split("\n"):
+                            clean = line.strip()
+                            if clean and clean not in extracted_lines:
+                                extracted_lines.append(clean)
+                except Exception as exc:
+                    log_soft_failure("ImagePreprocessor.analyze_image_content.tesseract", exc)
 
             extracted_text = _finalize_text(
                 "\n".join(extracted_lines) if extracted_lines

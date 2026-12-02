@@ -19,7 +19,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
-"""A.U.R.A. VOIP (Mumble) Protocol Adapter, part 1: helpers + TLS compat."""
+"""A.U.R.A. VOIP (Mumble) Protocol Adapter and TLS compatibility wrapper."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def build_mumble_ssl_context(
     """Creates a hardened SSLContext enforcing modern TLS 1.2+ encryption.
 
     Explicitly disallows deprecated legacy protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1)
-    and weak ciphers to prevent downgrade attacks and satisfy CodeQL security rules.
+    and weak ciphers to prevent downgrade attacks.
     """
     ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -119,7 +119,7 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 std_sock = socket.socket(server_info[0][0], socket.SOCK_STREAM)
                 std_sock.settimeout(10)
             except socket.error:
-                self.connected = 3
+                self.connected = 3  # PYMUMBLE_CONN_STATE_FAILED
                 return self.connected
 
             context = build_mumble_ssl_context(
@@ -127,6 +127,7 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 certfile=getattr(self, "certfile", None),
                 keyfile=getattr(self, "keyfile", None),
             )
+            # Re-assert TLS version/options locally so static analysis sees them at wrap_socket().
             context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.options |= (
                 ssl.OP_NO_SSLv2
@@ -153,7 +154,11 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 authenticate.opus = True
                 self.send_message(2, authenticate)
             except (socket.error, ssl.SSLError, OSError):
-                self.connected = 3
+                try:
+                    std_sock.close()
+                except OSError:
+                    pass
+                self.connected = 3  # PYMUMBLE_CONN_STATE_FAILED
                 return self.connected
 
             self.connected = 1  # PYMUMBLE_CONN_STATE_AUTHENTICATING
@@ -214,8 +219,8 @@ class MumbleProtocolAdapter:
             from pymumble_py3 import constants as const  # type: ignore[import-not-found]
         except Exception as exc:
             raise RuntimeError(
-                "pymumble is not installed (pip install pymumble) or the native "
-                "Opus codec is missing (run tools/fetch_voip_runtime.py)"
+                "pymumble is not installed or the native Opus codec library is missing "
+                "(place opus.dll in A.U.R.A. Source/voip_runtime/ on Windows, or install libopus on Linux)."
             ) from exc
         try:
             bindings.Mumble  # noqa: B018 - attribute probe
@@ -341,7 +346,7 @@ class MumbleProtocolAdapter:
             if not locked:
                 return True
             reject = str(getattr(client, "_aura_reject_reason", "") or "")
-            if reject or getattr(client, "connected", 0) == 3:
+            if reject or getattr(client, "connected", 0) == 3:  # PYMUMBLE_CONN_STATE_FAILED
                 return False
             time.sleep(0.1)
         return False
@@ -370,7 +375,7 @@ class MumbleProtocolAdapter:
         """Keeps the worker alive; drains per-user queues into the PCM deque."""
         while self._is_running and not self._stop_event.is_set():
             try:
-                if getattr(client, "connected", 0) not in (2,):
+                if getattr(client, "connected", 0) not in (2,):  # PYMUMBLE_CONN_STATE_CONNECTED
                     break
                 try:
                     users = list(client.users.values())
@@ -737,14 +742,21 @@ class MumbleProtocolAdapter:
             except Exception as exc:
                 log_soft_failure("MumbleProtocolAdapter.disconnect.stop", exc)
             try:
+                if hasattr(client, "password"):
+                    client.password = ""
+                if hasattr(client, "tokens"):
+                    client.tokens = []
+            except Exception:
+                pass
+            try:
                 if client.is_alive():
-                    client.join(timeout=_WORKER_JOIN_SEC)
+                    client.join(timeout=0.5)
             except Exception as exc:
                 log_soft_failure("MumbleProtocolAdapter.disconnect.join", exc)
         worker = self._worker
         on_worker = worker is not None and threading.current_thread() is worker
         if worker is not None and worker.is_alive() and not on_worker:
-            worker.join(timeout=_WORKER_JOIN_SEC + 1.0)
+            worker.join(timeout=0.5)
         if not on_worker:
             self._worker = None
         with self._lock:

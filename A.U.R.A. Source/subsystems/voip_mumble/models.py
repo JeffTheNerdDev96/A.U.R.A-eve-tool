@@ -65,7 +65,7 @@ class VOIPAccountConfig:
     channel_path: str = ""               # e.g. "Fleet 1" (auto-join target)
     tokens: list[str] = field(default_factory=list)  # Channel access tokens
     allow_self_signed_tls: bool = False  # Explicit opt-in for internal CAs
-    auto_reconnect: bool = False         # pymumble reconnect flag (default off)
+    auto_reconnect: bool = False         # Reserved; MumbleProtocolAdapter currently enforces reconnect=False.
 
     def wipe_credentials(self) -> None:
         """Zero secret fields so reconnect cannot reuse them."""

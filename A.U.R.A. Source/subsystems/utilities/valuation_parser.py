@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-EVE Online Inventory, Cargo & Loot Valuation Parser for A.U.R.A. v0.7.1-alpha.6.
+EVE Online Inventory, Cargo & Loot Valuation Parser for A.U.R.A.
 Parses clipboard text copied directly from EVE inventory, loot, asset safety,
 or contracts. Computes offline baseline ISK appraisal, volume (m3), and hauler sizing.
 """
@@ -112,7 +112,7 @@ class CargoValuationParser:
             return max(1, int(s)) if s.isdigit() else 1
         if "." in s:
             parts_dot = s.split(".")
-            if len(parts_dot) == 2 and len(parts_dot[1]) in (1, 2):
+            if len(parts_dot) == 2:
                 try:
                     return max(1, int(round(float(s))))
                 except ValueError:

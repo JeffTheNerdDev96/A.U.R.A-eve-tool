@@ -25,10 +25,10 @@ Watches Chatlogs for intel pings and Local + Gamelogs for current system.
 """
 from __future__ import annotations
 
-import glob
 import heapq
 import os
 import re
+import threading
 import time
 from typing import Any, Dict, List, Optional, Set
 
@@ -46,41 +46,42 @@ DEFAULT_INTEL_PATTERNS = [
 ]
 
 
+def _eve_log_candidates(subdir: str) -> List[str]:
+    """Candidate EVE log directories across Windows, OneDrive, Proton/Steam, Flatpak, Lutris, and Wine."""
+    home = os.path.expanduser("~")
+    user_name = os.environ.get("USER", os.environ.get("USERNAME", "steamuser"))
+    return [
+        os.path.join(home, "Documents", "EVE", "logs", subdir),
+        os.path.join(home, "OneDrive", "Documents", "EVE", "logs", subdir),
+        os.path.join(home, "Saved Games", "EVE", "logs", subdir),
+        os.path.join(home, "EVE", "logs", subdir),
+        os.path.join(home, ".eve", "logs", subdir),
+        os.path.join(home, ".local", "share", "Steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", subdir),
+        os.path.join(home, ".steam", "steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", subdir),
+        os.path.join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", subdir),
+        os.path.join(home, ".wine", "drive_c", "users", user_name, "Documents", "EVE", "logs", subdir),
+        os.path.join(home, "Games", "eve-online", "drive_c", "users", user_name, "Documents", "EVE", "logs", subdir),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", subdir),
+    ]
+
+
 def find_default_chatlog_dir() -> str:
     """Locate EVE Chatlogs on Windows, OneDrive, or Proton/Wine."""
     home = os.path.expanduser("~")
-    user_name = os.environ.get("USER", os.environ.get("USERNAME", "steamuser"))
-    candidates = [
-        os.path.join(home, "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, "OneDrive", "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, "Saved Games", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, "EVE", "logs", "Chatlogs"),
-        os.path.join(home, ".eve", "logs", "Chatlogs"),
-        os.path.join(home, ".local", "share", "Steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, ".steam", "steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam", "steamapps", "compatdata", "8500", "pfx", "drive_c", "users", "steamuser", "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, ".wine", "drive_c", "users", user_name, "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(home, "Games", "eve-online", "drive_c", "users", user_name, "Documents", "EVE", "logs", "Chatlogs"),
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "Chatlogs"),
-    ]
-    for candidate in candidates:
+    for candidate in _eve_log_candidates("Chatlogs"):
         if os.path.isdir(candidate):
             return os.path.abspath(candidate)
     return os.path.abspath(os.path.join(home, "Documents", "EVE", "logs", "Chatlogs"))
 
 
 def find_default_gamelog_dir(chatlog_dir: Optional[str] = None) -> str:
-    """Gamelogs sit beside Chatlogs under .../EVE/logs/Gamelogs."""
+    """Gamelogs sit beside Chatlogs under .../EVE/logs/Gamelogs (Windows, OneDrive, Proton/Wine)."""
     if chatlog_dir:
         sibling = os.path.join(os.path.dirname(chatlog_dir), "Gamelogs")
         if os.path.isdir(sibling) or os.path.isdir(os.path.dirname(chatlog_dir)):
             return os.path.abspath(sibling)
     home = os.path.expanduser("~")
-    for candidate in (
-        os.path.join(home, "Documents", "EVE", "logs", "Gamelogs"),
-        os.path.join(home, "OneDrive", "Documents", "EVE", "logs", "Gamelogs"),
-        os.path.join(home, "Saved Games", "EVE", "logs", "Gamelogs"),
-    ):
+    for candidate in _eve_log_candidates("Gamelogs"):
         if os.path.isdir(candidate):
             return os.path.abspath(candidate)
     return os.path.abspath(os.path.join(home, "Documents", "EVE", "logs", "Gamelogs"))
@@ -161,12 +162,42 @@ def extract_channel_name(filepath: str) -> str:
     return stem
 
 
+_RE_LOCAL_FILENAME = re.compile(r"^local(?:_\d{8}(?:_\d{4,6})?(?:_\d+)?)?\.txt$", re.IGNORECASE)
+
+
+def _trim_incomplete_utf8(raw: bytes) -> bytes:
+    """Trim 1-3 trailing bytes of an incomplete multi-byte UTF-8 sequence."""
+    if not raw:
+        return raw
+    n = len(raw)
+    # Walk back up to 3 bytes looking for a UTF-8 lead byte
+    for back in range(1, min(4, n) + 1):
+        b = raw[n - back]
+        if b < 0x80:
+            return raw  # Ends cleanly on ASCII
+        if (b & 0xC0) == 0xC0:
+            # Lead byte found; compute expected sequence length
+            if (b & 0xE0) == 0xC0:
+                expected = 2
+            elif (b & 0xF0) == 0xE0:
+                expected = 3
+            elif (b & 0xF8) == 0xF0:
+                expected = 4
+            else:
+                return raw  # Invalid lead byte; let decoder replace it
+            if back < expected:
+                return raw[: n - back]
+            return raw
+    return raw
+
+
 def _is_local_file(filepath: str) -> bool:
-    return "local" in os.path.basename(filepath).lower()
+    return bool(_RE_LOCAL_FILENAME.match(os.path.basename(filepath)))
 
 
 def _is_gamelog_file(filepath: str) -> bool:
-    return "gamelogs" in os.path.normpath(filepath).lower()
+    parent = os.path.basename(os.path.dirname(os.path.normpath(filepath))).lower()
+    return parent == "gamelogs"
 
 
 class LiveChatMonitor(QThread):
@@ -207,49 +238,57 @@ class LiveChatMonitor(QThread):
         self._need_bootstrap = True
         self._last_active_channels: List[str] = []
         self._partial_buffers: Dict[str, str] = {}
-        self._line_buffers: Dict[str, str] = self._partial_buffers
+        self._line_buffers: Dict[str, str] = self._partial_buffers  # Backwards-compatible alias for _partial_buffers.
         self._file_encodings: Dict[str, str] = {}
+        self._state_lock = threading.RLock()
 
     def set_selected_character(self, character_name: Optional[str]) -> None:
-        if not character_name or character_name.strip() in ("Auto", "All", "None", ""):
-            self.selected_character = None
-            return
-        self.selected_character = character_name.strip()
-        loc = self._character_locations.get(self.selected_character)
+        loc: Optional[Dict[str, Any]] = None
+        with self._state_lock:
+            if not character_name or character_name.strip() in ("Auto", "All", "None", ""):
+                self.selected_character = None
+                return
+            self.selected_character = character_name.strip()
+            loc = self._character_locations.get(self.selected_character)
         if loc:
             self.location_changed.emit(loc["system"], int(loc["system_id"]))
 
     def set_log_dir(self, new_dir: str) -> None:
-        self.log_dir = os.path.abspath(new_dir)
-        self.gamelog_dir = find_default_gamelog_dir(self.log_dir)
-        self.file_positions.clear()
-        self.known_files.clear()
-        self._partial_buffers.clear()
-        self._file_encodings.clear()
-        self.cached_files = []
-        self.last_dir_scan_time = 0.0
-        self._need_bootstrap = True
-        dir_ok = os.path.isdir(self.log_dir)
-        self.status_updated.emit(f"Log directory set to: {self.log_dir}", self.running and dir_ok)
+        with self._state_lock:
+            self.log_dir = os.path.abspath(new_dir)
+            self.gamelog_dir = find_default_gamelog_dir(self.log_dir)
+            self.file_positions.clear()
+            self.known_files.clear()
+            self._partial_buffers.clear()
+            self._file_encodings.clear()
+            self.cached_files = []
+            self.last_dir_scan_time = 0.0
+            self._need_bootstrap = True
+            log_dir = self.log_dir
+            dir_ok = os.path.isdir(log_dir)
+            running = self.running
+        self.status_updated.emit(f"Log directory set to: {log_dir}", running and dir_ok)
 
     def set_custom_patterns(self, pattern_str: str) -> None:
-        self.custom_patterns = [p.strip().lower() for p in pattern_str.split(",") if p.strip()]
-        config.custom_intel_channels = pattern_str
-        self.file_positions.clear()
-        self.known_files.clear()
-        self._partial_buffers.clear()
-        self._file_encodings.clear()
-        self.cached_files = []
-        self.last_dir_scan_time = 0.0
+        with self._state_lock:
+            self.custom_patterns = [p.strip().lower() for p in pattern_str.split(",") if p.strip()]
+            config.custom_intel_channels = pattern_str
+            self.file_positions.clear()
+            self.known_files.clear()
+            self._partial_buffers.clear()
+            self._file_encodings.clear()
+            self.cached_files = []
+            self.last_dir_scan_time = 0.0
 
     def set_channel_filter(self, channel_filter: str) -> None:
-        self.channel_filter = (channel_filter or "intel").lower()
-        self.file_positions.clear()
-        self.known_files.clear()
-        self._partial_buffers.clear()
-        self._file_encodings.clear()
-        self.cached_files = []
-        self.last_dir_scan_time = 0.0
+        with self._state_lock:
+            self.channel_filter = (channel_filter or "intel").lower()
+            self.file_positions.clear()
+            self.known_files.clear()
+            self._partial_buffers.clear()
+            self._file_encodings.clear()
+            self.cached_files = []
+            self.last_dir_scan_time = 0.0
 
     def stop(self) -> None:
         self.running = False
@@ -276,15 +315,21 @@ class LiveChatMonitor(QThread):
                 continue
 
             missing_logged_for = None
-            if self._need_bootstrap:
-                self._need_bootstrap = False
-                self.status_updated.emit(f"Monitoring active on {self.log_dir}", True)
-                self.cached_files = []
-                self.last_dir_scan_time = 0.0
-                self._scan_and_seek_to_end()
+            with self._state_lock:
+                if self._need_bootstrap:
+                    self._need_bootstrap = False
+                    log_dir = self.log_dir
+                    self.cached_files = []
+                    self.last_dir_scan_time = 0.0
+                    self._scan_and_seek_to_end()
+                else:
+                    log_dir = None
+            if log_dir is not None:
+                self.status_updated.emit(f"Monitoring active on {log_dir}", True)
 
             try:
-                self._check_for_new_data()
+                with self._state_lock:
+                    self._check_for_new_data()
             except PermissionError as exc:
                 log_diagnostic_error(AURAErrorCode.ERR_4002_LOG_STREAM_LOCKED, exc, "LiveChatMonitor.run")
             except OSError as exc:
@@ -350,7 +395,7 @@ class LiveChatMonitor(QThread):
                 self.log_dir, 20,
                 predicate=lambda p: self._matches_intel_filter(p)
             )
-            # Prevent local chat monitoring starvation (BUG-PARSER-04): filter local files before slicing
+            # Filter Local logs before slicing so busy intel channels cannot crowd them out.
             local_files = self._list_recent(
                 self.log_dir, 8,
                 predicate=lambda p: _is_local_file(p)
@@ -516,10 +561,10 @@ class LiveChatMonitor(QThread):
         if not text.endswith(("\n", "\r")):
             lines = buffered.splitlines()
             if lines:
-                self._partial_buffers[filepath] = lines[-1]
+                self._partial_buffers[filepath] = lines[-1][-65536:]
                 lines_to_process = lines[:-1]
             else:
-                self._partial_buffers[filepath] = buffered
+                self._partial_buffers[filepath] = buffered[-65536:]
                 lines_to_process = []
         else:
             self._partial_buffers[filepath] = ""
@@ -588,7 +633,7 @@ class LiveChatMonitor(QThread):
                         self._ingest_location_prefix(path)
 
                 if current_size > last_pos:
-                    if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and current_size > 0):
+                    if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and last_pos < 16 and current_size > 0):
                         old_enc = self._file_encodings.get(path)
                         new_enc = detect_log_encoding(path)
                         self._file_encodings[path] = new_enc
@@ -609,7 +654,7 @@ class LiveChatMonitor(QThread):
                         self.file_positions[path] = last_pos
 
                     read_len = min(current_size - last_pos, int(getattr(config, "max_log_read_bytes", 512 * 1024)))
-                    # For UTF-16 encodings, enforce 2-byte alignment to prevent byte-shift stream desync (BUG-PARSER-02)
+                    # Keep UTF-16 reads 2-byte aligned to avoid mid-code-unit stream desync.
                     if "utf-16" in enc.lower() and (read_len % 2) != 0:
                         read_len -= 1
 
@@ -620,9 +665,11 @@ class LiveChatMonitor(QThread):
                         fp.seek(last_pos)
                         new_bytes = fp.read(read_len)
 
-                    # Ensure byte alignment if partial read ended on odd boundary
+                    # Keep partial reads aligned on UTF-16 code-unit and UTF-8 character boundaries.
                     if "utf-16" in enc.lower() and (len(new_bytes) % 2) != 0:
                         new_bytes = new_bytes[:-1]
+                    elif enc.lower().startswith("utf-8"):
+                        new_bytes = _trim_incomplete_utf8(new_bytes)
 
                     consumed = len(new_bytes)
                     self.file_positions[path] = last_pos + consumed

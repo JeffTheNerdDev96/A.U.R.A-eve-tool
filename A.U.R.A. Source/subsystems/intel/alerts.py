@@ -57,8 +57,6 @@ class ThreatAlerter:
         self.current_system_id: Optional[int] = None
         self.current_system_name: Optional[str] = None
         self._neighborhood: Dict[int, int] = {}
-        # Cached system_id -> jump distance. Values may legitimately be None
-        # (unreachable within the search cap); _CACHE_MISS marks "not cached".
         self._distance_cache: Dict[int, Optional[int]] = {}
         self._last_toast: Dict[str, float] = {}
 
@@ -77,8 +75,8 @@ class ThreatAlerter:
             self._distance_cache = {}
             return
         self._neighborhood = self.eve_map.systems_within(self.current_system_id, self.jump_range)
-        # Full BFS from the current system, reused for out-of-range lookups.
-        # Cleared on every location/range change so it can never go stale.
+        # Seed distance cache from the in-range neighborhood; out-of-range lookups
+        # are cached lazily and cleared on every location/range change.
         self._distance_cache: Dict[int, Optional[int]] = {
             sid: d for sid, d in self._neighborhood.items()
         }
@@ -108,8 +106,6 @@ class ThreatAlerter:
         if rec["id"] in self._neighborhood:
             jumps = self._neighborhood[rec["id"]]
         else:
-            # Sentinel required: an unreachable system legitimately caches as
-            # None, and a plain .get() would re-run the full BFS every time.
             jumps = self._distance_cache.get(rec["id"], _CACHE_MISS)
             if jumps is _CACHE_MISS:
                 jumps = self.eve_map.jump_distance(

@@ -19,7 +19,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
-"""Bootstrap llama-cpp-python DLL search paths (CUDA / Vulkan wheels on Windows)."""
+"""Bootstrap llama-cpp-python shared-library/DLL search paths (CUDA / Vulkan on Windows & Linux)."""
 from __future__ import annotations
 
 import glob
@@ -156,11 +156,62 @@ def _vulkan_bin_dirs() -> List[str]:
     return dirs
 
 
+def _prepend_ld_library_path(path: str) -> None:
+    if not path or not os.path.isdir(path):
+        return
+    current = os.environ.get("LD_LIBRARY_PATH", "")
+    if path not in current.split(os.pathsep):
+        os.environ["LD_LIBRARY_PATH"] = f"{path}{os.pathsep}{current}" if current else path
+
+
+def check_vulkan_driver_available() -> bool:
+    """Checks if a Vulkan loader library is present on POSIX or Windows."""
+    import ctypes
+    names = ("vulkan-1.dll",) if sys.platform == "win32" else ("libvulkan.so.1", "libvulkan.so")
+    for libname in names:
+        try:
+            ctypes.CDLL(libname)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def check_cuda_driver_available() -> bool:
+    """Checks if a CUDA driver/runtime library is present on POSIX or Windows."""
+    import ctypes
+    names = ("nvcuda.dll",) if sys.platform == "win32" else ("libcuda.so.1", "libcuda.so", "libcudart.so")
+    for libname in names:
+        try:
+            ctypes.CDLL(libname)
+            return True
+        except OSError:
+            continue
+    return False
+
+
+def bootstrap_llama_runtime() -> None:
+    """Canonical cross-platform entrypoint to bootstrap llama_cpp shared libraries."""
+    configure_llama_dll_paths()
+
+
 def configure_llama_dll_paths(site_packages: Optional[str] = None) -> List[str]:
-    """Add llama_cpp/lib, CUDA toolkit, and Vulkan runtime dirs to DLL search path."""
+    """Add llama_cpp/lib, CUDA toolkit, and Vulkan runtime dirs to DLL / shared-lib search path."""
     diagnostics: List[str] = []
     if sys.platform != "win32":
-        diagnostics.append("non-Windows: skipped DLL path bootstrap")
+        for sp in _resolve_site_packages(site_packages):
+            for rel in ("llama_cpp/lib", "llama_cpp"):
+                path = os.path.join(sp, rel.replace("/", os.sep))
+                if os.path.isdir(path):
+                    _prepend_ld_library_path(path)
+                    diagnostics.append(f"added llama path: {path}")
+        for cp in ("/usr/local/cuda/lib64", "/usr/local/cuda/targets/x86_64-linux/lib", "/usr/lib/x86_64-linux-gnu", "/usr/lib64"):
+            if os.path.isdir(cp):
+                _prepend_ld_library_path(cp)
+        if check_vulkan_driver_available():
+            diagnostics.append("Vulkan driver (libvulkan.so.1) verified.")
+        if check_cuda_driver_available():
+            diagnostics.append("CUDA driver (libcuda.so.1) verified.")
         return diagnostics
 
     diagnostics.extend(_sanitize_stale_toolkit_env())
@@ -205,6 +256,22 @@ def _detect_vulkan_in_info(info_upper: str) -> bool:
     return False
 
 
+def _has_ggml_backend_lib(llama_cpp_module: object, backend: str) -> bool:
+    """Check whether modular ggml backend shared library (e.g. ggml-vulkan.dll) is bundled."""
+    mod_file = getattr(llama_cpp_module, "__file__", None)
+    if not mod_file:
+        return False
+    lib_dir = os.path.join(os.path.dirname(os.path.abspath(mod_file)), "lib")
+    if not os.path.isdir(lib_dir):
+        return False
+    candidates = (
+        f"ggml-{backend}.dll",
+        f"libggml-{backend}.so",
+        f"libggml-{backend}.dylib",
+    )
+    return any(os.path.isfile(os.path.join(lib_dir, name)) for name in candidates)
+
+
 def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False) -> tuple[bool, str]:
     """Import llama_cpp after bootstrap and verify backend. Returns (ok, detail)."""
     configure_llama_dll_paths()
@@ -218,6 +285,8 @@ def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False
         try:
             raw = llama_cpp.llama_print_system_info()
             info = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+        except OSError as exc:
+            return False, f"llama_print_system_info crashed (incompatible native binary): {exc}"
         except Exception as exc:
             info = f"(system info unavailable: {exc})"
 
@@ -233,9 +302,15 @@ def probe_llama_backend(require_cuda: bool = False, require_vulkan: bool = False
             log_soft_failure("bootstrap_llama.probe_llama_backend.gpu_offload", exc)
             gpu_offload = False
 
-    if require_cuda and not has_cuda:
+    # Modern llama-cpp-python (0.3.x+) loads ggml-vulkan / ggml-cuda as modular
+    # backend plugins; llama_print_system_info() only reports CPU flags while
+    # llama_supports_gpu_offload() reflects the active GPU backend.
+    has_cuda_lib = _has_ggml_backend_lib(llama_cpp, "cuda")
+    has_vulkan_lib = _has_ggml_backend_lib(llama_cpp, "vulkan")
+
+    if require_cuda and not (has_cuda or (gpu_offload and has_cuda_lib)):
         return False, f"CUDA backend not detected in llama_print_system_info.\n{info[:800]}"
-    if require_vulkan and not has_vulkan:
+    if require_vulkan and not (has_vulkan or (gpu_offload and has_vulkan_lib)):
         if gpu_offload and not info.strip():
             return True, "ok (gpu offload supported; system_info empty)"
         return False, f"Vulkan backend not detected in llama_print_system_info.\n{info[:800]}"

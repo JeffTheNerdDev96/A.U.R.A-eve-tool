@@ -37,7 +37,7 @@ class IntelReport:
     channel: str = ""
     timestamp_str: str = ""
     created_at: float = field(default_factory=time.time)
-    threat_level: str = "CLEAR"  # CLEAR, SUSPICIOUS, HOSTILE, CRITICAL
+    threat_level: str = "CLEAR"  # CLEAR, LOW, MEDIUM, HIGH, CRITICAL
     pilots: list[str] = field(default_factory=list)
     ship_classes: list[str] = field(default_factory=list)
     raw_message: str = ""

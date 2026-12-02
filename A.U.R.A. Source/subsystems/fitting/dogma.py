@@ -20,13 +20,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Dogma Mathematical Engine for A.U.R.A. (Adaptive Underworld Recon Array).
-Provides high-fidelity mathematical calculations for EVE Online Dogma mechanics:
-- Stacking penalties
-- Shield, Armor, and Hull resistances & EHP
-- Capacitor recharge dynamics, stability, equilibrium, and discharge simulation
-- Sub-warp mobility, align time, max speed, and warp mechanics
-- CPU and Powergrid resources and engineering upgrades
+Standalone EVE Online Dogma math helpers and post-fit modifiers for A.U.R.A.
+(The primary CCP SDE Dogma simulation engine lives in subsystems/fitting/engine.py.)
+
+Provides standalone calculations for:
+- Stacking penalties, resistances & EHP, capacitor, mobility, resources, and drone DPS
+- Post-fit pirate implant sets, combat boosters, and J-Space wormhole weather effects
 """
 from __future__ import annotations
 
@@ -574,7 +573,7 @@ def calculate_resources(
     }
 
 
-# --- v0.7.0 Tactical Dogma Enhancements: Drones, Implants, Boosters & J-Space Weather ---
+# --- Drones, Pirate Implant Sets, Combat Boosters & J-Space Weather ---
 
 PIRATE_IMPLANT_SETS: Dict[str, Dict[str, float]] = {
     "High-Grade Snake": {"max_velocity": 1.247, "agility": 0.84},
@@ -721,11 +720,17 @@ def apply_wormhole_weather(base_stats: Dict[str, Any], weather_name: str, wh_cla
         "shield_hp": "ehp",
     }
 
+    hp_changed = False
     for stat, mult in effects.items():
         factor = 1.0 + mult if -1.0 <= mult <= 5.0 else mult
         target_key = stat if stat in out else stat_aliases.get(stat)
         if target_key and target_key in out and isinstance(out[target_key], (int, float)):
             out[target_key] = round(out[target_key] * factor, 2)
+            if stat in ("armor_hp", "shield_hp"):
+                hp_changed = True
+                ehp_key = "armor_ehp" if stat == "armor_hp" else "shield_ehp"
+                if ehp_key in out and isinstance(out[ehp_key], (int, float)):
+                    out[ehp_key] = round(out[ehp_key] * factor, 2)
         if isinstance(out.get("mobility"), dict):
             mob = dict(out["mobility"])
             if stat == "velocity" and "max_speed" in mob:
@@ -733,6 +738,33 @@ def apply_wormhole_weather(base_stats: Dict[str, Any], weather_name: str, wh_cla
             elif stat == "inertia" and "align_time" in mob:
                 mob["align_time"] = round(mob["align_time"] * factor, 2)
             out["mobility"] = mob
+
+    if hp_changed:
+        # Recompute aggregate EHP when layer HP/EHP was scaled by weather
+        if all(isinstance(out.get(k), (int, float)) for k in ("shield_ehp", "armor_ehp")):
+            hull_ehp = float(out.get("hull_ehp", 0.0) or 0.0)
+            new_total = round(float(out["shield_ehp"]) + float(out["armor_ehp"]) + hull_ehp, 2)
+            if "ehp" in out:
+                out["ehp"] = new_total
+            if "omni_ehp" in out:
+                out["omni_ehp"] = new_total
+        elif "ehp" in out and isinstance(out["ehp"], (int, float)):
+            # Scale aggregate EHP proportionally if layer EHP fields are absent
+            old_total_hp = sum(
+                float(base_stats.get(k, 0.0) or 0.0)
+                for k in ("shield_hp", "armor_hp", "hull_hp")
+            )
+            new_total_hp = sum(
+                float(out.get(k, 0.0) or 0.0)
+                for k in ("shield_hp", "armor_hp", "hull_hp")
+            )
+            if old_total_hp > 0 and new_total_hp > 0:
+                ratio = new_total_hp / old_total_hp
+                out["ehp"] = round(float(out["ehp"]) * ratio, 2)
+                if "omni_ehp" in out and isinstance(out["omni_ehp"], (int, float)):
+                    out["omni_ehp"] = round(float(out["omni_ehp"]) * ratio, 2)
+                if "lowest_ehp" in out and isinstance(out["lowest_ehp"], (int, float)):
+                    out["lowest_ehp"] = round(float(out["lowest_ehp"]) * ratio, 2)
 
     return out
 

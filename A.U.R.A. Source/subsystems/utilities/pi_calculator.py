@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Planetary Industry (PI) Production Schematics & POCO Tax Calculator for A.U.R.A. v0.7.1-alpha.6.
+Planetary Industry (PI) Production Schematics & POCO Tax Calculator for A.U.R.A.
 Recursively resolves complex P4/P3/P2 factory schematics down to base P0 planets,
 calculates daily extraction demands, volume requirements, and Customs Office export fees.
 """
@@ -109,11 +109,7 @@ class PICalculator:
             if name != product_name:
                 inter_counts[name] = inter_counts.get(name, 0) + multiplier
 
-            # Standard factory conversion ratios:
-            # 1 P4 needs approx 3 P3
-            # 1 P3 needs approx 2 P2
-            # 1 P2 needs approx 2 P1
-            # 1 P1 needs approx 3000 P0
+            # Simplified factory ratios: P1 consumes 3000 P0 per input; P2/P3/P4 consume 2 per input.
             child_mult = multiplier
             if t == "P1":
                 child_mult = multiplier * 3000

@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Combat & Threat Subsystem for A.U.R.A. v0.7.1-alpha.6.
+Combat & Threat Subsystem for A.U.R.A.
 Tails EVE Online Gamelogs, computes rolling 10s/30s/60s incoming/outgoing DPS,
 aggregates 4-layer damage profiles (EM/Thermal/Kinetic/Explosive), tracks active EWAR debuffs,
 and publishes real-time combat events across the EventBus.
@@ -55,7 +55,7 @@ class CombatSubsystem(BaseSubsystem):
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
 
-        # Rolling damage volleys (max 120s buffer)
+        # Rolling damage volley buffers (up to 2,000 recent volleys each)
         self._incoming_volleys: deque[DamageVolley] = deque(maxlen=2000)
         self._outgoing_volleys: deque[DamageVolley] = deque(maxlen=2000)
 
@@ -86,11 +86,13 @@ class CombatSubsystem(BaseSubsystem):
 
     @property
     def total_incoming_damage(self) -> int:
-        return self._total_incoming_damage
+        with self._lock:
+            return self._total_incoming_damage
 
     @property
     def total_outgoing_damage(self) -> int:
-        return self._total_outgoing_damage
+        with self._lock:
+            return self._total_outgoing_damage
 
     @property
     def active_ewar(self) -> Dict[tuple[str, str], EWARAction]:
@@ -98,9 +100,17 @@ class CombatSubsystem(BaseSubsystem):
             return dict(self._active_ewar)
 
     def initialize(self) -> bool:
-        """Find the EVE gamelogs directory if available."""
+        """Find the EVE gamelogs directory if available (Windows, Steam/Proton, Flatpak, Lutris, or Wine)."""
         if not self._custom_log_dir:
-            docs = os.path.join(os.environ.get("USERPROFILE", ""), "Documents", "EVE", "logs", "Gamelogs")
+            try:
+                from subsystems.intel.monitor import find_default_chatlog_dir, find_default_gamelog_dir
+                candidate = find_default_gamelog_dir(find_default_chatlog_dir())
+                if candidate and os.path.isdir(candidate):
+                    self._custom_log_dir = candidate
+            except Exception:
+                pass
+        if not self._custom_log_dir:
+            docs = os.path.join(os.path.expanduser("~"), "Documents", "EVE", "logs", "Gamelogs")
             if os.path.isdir(docs):
                 self._custom_log_dir = docs
         return True
@@ -169,7 +179,6 @@ class CombatSubsystem(BaseSubsystem):
                     "quality": record.quality,
                 })
 
-                # Publish event
                 self.event_bus.publish(CombatDamageEvent(
                     target=record.target,
                     attacker=record.attacker,
@@ -183,7 +192,7 @@ class CombatSubsystem(BaseSubsystem):
                 ))
 
             elif isinstance(record, EWARAction):
-                # Only incoming EWAR debuffs on You are tracked as active hostile debuffs (BUG-COMBAT-03)
+                # Track only incoming EWAR applied to You as active hostile debuffs
                 if record.target.lower() == "you":
                     key = (record.attacker, record.ewar_type)
                     self._active_ewar[key] = record
@@ -442,8 +451,9 @@ class CombatSubsystem(BaseSubsystem):
                                 self._file_positions.pop(old_p, None)
                                 self._file_encodings.pop(old_p, None)
                                 self._partial_buffers.pop(old_p, None)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    from core.error_handler import log_soft_failure
+                    log_soft_failure("CombatSubsystem._tail_worker.scan", exc)
 
             if not active_files:
                 self._stop_event.wait(2.0)
@@ -454,7 +464,8 @@ class CombatSubsystem(BaseSubsystem):
                 if self._stop_event.is_set():
                     break
                 try:
-                    if not os.path.isfile(path):
+                    from core.input_safety import is_safe_log_file
+                    if not is_safe_log_file(self._custom_log_dir, path):
                         continue
                     current_size = os.path.getsize(path)
                     if path not in self._file_positions:
@@ -477,7 +488,7 @@ class CombatSubsystem(BaseSubsystem):
 
                     if current_size > last_pos:
                         had_data = True
-                        if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and current_size > 0):
+                        if path not in self._file_encodings or (self._file_encodings[path] == "utf-8" and last_pos < 16 and current_size > 0):
                             old_enc = self._file_encodings.get(path)
                             new_enc = self._detect_gamelog_encoding(path)
                             self._file_encodings[path] = new_enc
@@ -511,21 +522,24 @@ class CombatSubsystem(BaseSubsystem):
 
                         if "utf-16" in enc.lower() and (len(new_bytes) % 2) != 0:
                             new_bytes = new_bytes[:-1]
+                        elif enc.lower().startswith("utf-8"):
+                            from subsystems.intel.monitor import _trim_incomplete_utf8
+                            new_bytes = _trim_incomplete_utf8(new_bytes)
 
                         consumed = len(new_bytes)
                         self._file_positions[path] = last_pos + consumed
 
                         if new_bytes:
-                            # Clean decoding without NUL pollution (BUG-COMBAT-01)
+                            # Decode chunk and strip stray NUL/BOM characters
                             text = new_bytes.decode(enc, errors="replace").replace("\x00", "").replace("\ufeff", "")
                             buffered = self._partial_buffers.get(path, "") + text
                             if not text.endswith(("\n", "\r")):
                                 lines = buffered.splitlines()
                                 if lines:
-                                    self._partial_buffers[path] = lines[-1]
+                                    self._partial_buffers[path] = lines[-1][-65536:]
                                     lines_to_feed = lines[:-1]
                                 else:
-                                    self._partial_buffers[path] = buffered
+                                    self._partial_buffers[path] = buffered[-65536:]
                                     lines_to_feed = []
                             else:
                                 self._partial_buffers[path] = ""
@@ -534,7 +548,9 @@ class CombatSubsystem(BaseSubsystem):
                             for line in lines_to_feed:
                                 self.feed_line(line)
 
-                except Exception:
+                except Exception as exc:
+                    from core.error_handler import log_soft_failure
+                    log_soft_failure(f"CombatSubsystem._tail_worker({path})", exc)
                     continue
 
             if not had_data:

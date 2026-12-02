@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Reprocessing & Refining Calculator for A.U.R.A. v0.7.1-alpha.6.
+Reprocessing & Refining Calculator for A.U.R.A.
 Calculates exact mineral yields, gross mineral value, ore raw value,
 and net profit/loss with station/citadel tax adjustments.
 """
@@ -79,7 +79,6 @@ class ReprocessingCalculator:
             items.append(MineralYieldItem(mineral, qty, price, round(subtotal, 2)))
             total_mineral_isk += subtotal
 
-        # Calculate raw ore valuation based on baseline mineral price or ore proxy
         ore_unit_price = lookup_market_price(ore_name)
         raw_ore_isk = ore_unit_price * units
 

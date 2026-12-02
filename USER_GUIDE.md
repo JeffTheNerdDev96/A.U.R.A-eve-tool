@@ -1,7 +1,7 @@
-# Adaptive Underworld Recon Array (A.U.R.A.) — v0.7.1-alpha.6 — User Guide
+# Adaptive Underworld Recon Array (A.U.R.A.) — v1.0-beta — User Guide
 
 **Adaptive Underworld Recon Array (A.U.R.A.)**  
-*v0.7.1-alpha.6*  
+*v1.0-beta*  
 *Angel Cartel Cybernetics Division — by JeffTheNerdDev96*
 
 Not affiliated with or endorsed by CCP Games / Fenris Creations. EVE Online is a trademark of CCP / Fenris Creations.
@@ -10,7 +10,7 @@ Not affiliated with or endorsed by CCP Games / Fenris Creations. EVE Online is a
 
 ## 1. Overview
 
-A.U.R.A. is an **offline-first Windows companion** for EVE Online (Linux/Proton users: see the [Linux edition](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux)). Operating with **100% No-ESI architecture**, it tails local **Chatlogs** and **Gamelogs** on disk, parses clipboard **pastes** (intel, D-scan, fleet rosters, EFT, probe scanner, survey scans, cargo/loot, killmails), renders **stargate bubble graphs** from a bundled map snapshot, provides **wormhole chain topology and signature tracking**, integrates **Alliance XMPP tactical communications**, and provides onboard AI reasoning via a local **Phi-4 Mini 4-bit GGUF** (`llama.cpp`). There is no cloud telemetry at runtime.
+A.U.R.A. is an **offline-first, cross-platform companion** for EVE Online supporting Windows, **Steam Proton 11+**, and native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE via `linux/install.sh`)*. (For a Rust version based on this repo **without AI and without LLM integration**, see [Adaptive-Underworld-Recon-Array](https://github.com/JeffTheNerdDev96/Adaptive-Underworld-Recon-Array).) Operating with **100% No-ESI architecture**, it tails local **Chatlogs** and **Gamelogs** on disk, parses clipboard **pastes** (intel, D-scan, fleet rosters, EFT, probe scanner, survey scans, cargo/loot, killmails), renders **stargate bubble graphs** from a bundled map snapshot, provides **wormhole chain topology and signature tracking**, integrates **Alliance XMPP tactical communications** and **Mumble VOIP**, and provides onboard tactical copilot reasoning via a local **Microsoft Phi-4 Mini 4-bit GGUF** (`llama.cpp`). There is no cloud telemetry at runtime.
 
 ### What it is
 
@@ -43,7 +43,7 @@ A.U.R.A. is an **offline-first Windows companion** for EVE Online (Linux/Proton 
 ## 2. Window Chrome & Controls
 
 - **Top Bar:** Current system (with security status & region once known), piloted hull grounding, context memory allocation, **Purge** action, live hardware status badge (Online / Standby), and **Credits**.
-- **Tab Strip:** `Live Intel Radar` → `D-Scan` → `Composition` → `Map` → `Anokis` → `Fitting` → `XMPP` → `VOIP` → `A.U.R.A. Chat`.
+- **Tab Strip:** `Live Intel Radar` → `Combat & Threat HUD` → `D-Scan` → `Composition` → `Map` → `Anokis` → `Utilities` → `Fitting` → `XMPP` → `VOIP` → `A.U.R.A. Chat`.
 - **Footer:** Angel Cartel brand mark, author attribution, GitHub repository link, and issue reporting.
 - **System Tray:** Minimize-to-tray capability with optional Windows threat notifications.
 
@@ -75,7 +75,6 @@ Tails local EVE log files, classifies incoming intel lines with heuristic regex 
 ---
 
 ## 4. D-Scan
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Directional Scan Analyzer](docs/assets/dscan-tool-v0.5.0-alpha.1.png "Hostile Directional Scan (D-Scan) Analysis")
 
@@ -116,7 +115,6 @@ Interactive stargate neighborhood bubble centered on your current solar system.
 ---
 
 ## 7. Anokis (Wormhole Chain & Signature Tracker)
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Anokis Wormhole Chain & Signature Tracker](docs/assets/wh-tool-v0.5.0-alpha.1.png "Anokis Wormhole Chain Topology & Cosmic Signature Manager")
 
@@ -142,14 +140,15 @@ Dedicated tactical management tab for Anoikis J-space exploration, chain mapping
 
 ![Fitting Lab](docs/assets/fitting-tool-v0.5.0-alpha.1.png "Visual In-Game Fitting Lab & Dogma Attribute Engine")
 
-Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by an exact EVE Online Dogma mathematical engine (`subsystems/fitting/dogma.py`) and a canonical database of over 530 T1, T2, compact, and faction modules alongside 339 exact ship hulls.
+Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by a full Fenris Creations / CCP game data EVE Online Dogma calculation engine (`subsystems/fitting/engine.py`) backed directly by the official CCP Static Data Export (`data/eve_dogma.sqlite`) covering all 428+ published ship hulls, 4,065+ modules/rigs/subsystems, 1,017+ charges/ammunition/scripts, 154 drones, 1,308 implants/boosters, and 513 skills.
 
 ### Dogma Engine & Calculation Accuracy
 
-- **True Stacking Penalties**: Implements canonical EVE stacking penalty curves \(S(n) = \exp(-(n-1)^2 / 7.1289)\) for modules affecting resistances, damage, tracking, agility, velocity, and capacitor recharge.
-- **Unpenalized Exemptions**: Modules exempt from stacking penalties (`Damage Control II`, `Assault Damage Control II`, `Reactive Armor Hardener`, `Co-Processor II`) apply their full theoretical multipliers directly.
-- **True Effective Hit Points (EHP)**: Calculates exact Omni EHP and lowest-resistance hole EHP across Shield, Armor, and Structure layers with multi-layered damage resonance analysis.
-- **Engineering Multipliers & Role Bonuses**: Dynamically scales CPU and Powergrid outputs based on Co-Processors, Reactor Control Units, Ancillary Current Routers, and MAPCs. Automatically applies hull role bonuses (such as Attack Battlecruiser 95% PG / 50% CPU large weapon reductions).
+- **Full CCP SDE Modifier Graph**: Evaluates exact EVE Dogma effects (`ItemModifier`, `LocationModifier`, `LocationGroupModifier`, `LocationRequiredSkillModifier`, `OwnerRequiredSkillModifier`, and module↔charge `otherID` links) in canonical EVE operator precedence (`PreAssign` → `PreMul` → `PreDiv` → `ModAdd` → `ModSub` → `PostMul` → `PostDiv` → `PostPercent` → `PostAssign`).
+- **True Stacking Penalties**: Implements canonical EVE stacking penalty curves \(S(n) = \exp(-(n-1)^2 / 7.1289)\) with separate positive/negative chains, applied strictly to non-stackable attributes (`stackable == 0`) from module/rig/charge/subsystem sources, with exact unpenalized exemptions for skills, ship bonuses, implants, `Damage Control`, `Assault Damage Control`, and `Reactive Armor Hardener`.
+- **Skill Profiles**: Supports **All V** (default), **All IV**, and **All 0** character skill profiles across all 513 EVE skills.
+- **Offense, Tank & EHP**: Computes exact Turret, Missile, and Drone DPS & Volley (with loaded charges/ammo and ship/skill/damage-mod bonuses), Active Shield/Armor Repair and Passive Shield Regen (EHP/s), and Omni + Lowest-Resistance EHP across Shield, Armor, and Hull.
+- **Event-Driven Capacitor Simulation**: Uses closed-form EVE capacitor recharge dynamics between discrete module activation cycles (including Cap Booster injections) for exact stability, equilibrium percentage, and depletion countdowns.
 
 ### In-Game Style UI & Telemetry
 
@@ -173,7 +172,6 @@ Full-featured in-game style fitting client and tactical combat doctrine evaluato
 ---
 
 ## 9. XMPP (Alliance Tactical Messaging & Fleet Pings)
-## EXPERIMENTAL/IN DEV FEATURE
 
 ![Alliance XMPP Tactical Messaging](docs/assets/xmpp-tool-v0.5.0-alpha.1.png "Alliance XMPP Tactical Messaging & Fleet Broadcast Pings")
 
@@ -207,7 +205,6 @@ Dedicated out-of-game tactical communications tab (`subsystems/xmpp_chat`) for m
 ---
 
 ## 10. VOIP (Alliance Voice Comms)
-## EXPERIMENTAL/IN DEV FEATURE
 
 Built-in Mumble voice client (`subsystems/voip_mumble`) for alliance fleet comms — connect to your alliance's Mumble server, join voice channels, and coordinate with hold-to-talk voice from inside A.U.R.A.
 
@@ -241,16 +238,15 @@ Built-in Mumble voice client (`subsystems/voip_mumble`) for alliance fleet comms
 
 ### Voice Codec Runtime
 
-Voice requires the Opus codec DLL. If `voip_runtime/opus.dll` is missing, run `tools/fetch_voip_runtime.py` (downloads the pinned conda-forge `libopus` build) — the VOIP tab shows a banner and text-only mode until it is provisioned.
+Mumble VOIP connections require the native Opus codec library: place `opus.dll` in `A.U.R.A. Source/voip_runtime/` on Windows, or install your distro's `libopus` package (handled automatically by `./linux/install.sh` on Linux). If the Opus library is missing, the VOIP tab shows a notice and Mumble connections will not initialize until it is provided.
 
 ---
 
-## 11. A.U.R.A. Chat (Local Neural Core)
-## EXPERIMENTAL/IN DEV FEATURE
+## 11. A.U.R.A. Chat (Microsoft Phi-4 Mini Local Copilot)
 
 ![A.U.R.A. Chat Neural Core](docs/assets/chat-tool-v0.5.0-alpha.1.png "A.U.R.A. Chat Local Neural Assistant & OCR Console")
 
-Local tactical AI assistant running quantized GGUF weights via `llama.cpp`. The bundled runtime is **Phi-4 Mini (Q4_K_M)**; a custom tactical fine-tune is planned and is **not** the default loaded model.
+Local EVE Online tactical copilot companion powered by **Microsoft Phi-4 Mini (4-bit Q4_K_M GGUF)** running locally via `llama.cpp`. No custom fine-tuned model is distributed for `v1.0-beta`; Microsoft Phi-4 Mini is prompted specifically as an offline New Eden copilot grounded in local SDE dossiers and live session telemetry.
 
 - **Onboard Reasoning:** Ask questions about New Eden ship mechanics, damage types, module interactions, and combat tactics.
 - **Live Telemetry Snapshot:** Each prompt can include current system, active fit header, Anokis chain summary, and top radar threats so briefings stay grounded in the session.
@@ -262,7 +258,7 @@ Local tactical AI assistant running quantized GGUF weights via `llama.cpp`. The 
 
 ## 12. Hardware Profiles & Installation
 
-A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/requirements/`:
+A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/bat scripts for install/`:
 
 | Script | Target Hardware Architecture |
 |---|---|
@@ -276,7 +272,7 @@ A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/
 | `install_intel_npu.bat` | Intel NPU (AI Boost Level Zero Coprocessor) |
 | `install_cpu.bat` | Standard Multi-Core CPU (SIMD AVX2 / AVX-512 Vector Mesh) |
 
-Launch the application via `scripts/run.bat` (or `A.U.R.A. Source/scripts/run.bat`) in the repository or through the standalone package `AURA_Setup_v0.7.1-alpha.6.exe`.
+Launch the application via `AURA_Setup_v1.0-beta.exe` (Windows standalone installer) or `scripts/run.bat` (`A.U.R.A. Source/scripts/run.bat`) in the repository. Windows and Steam Proton 11+ are the primary beta distribution targets.
 
 ---
 
@@ -312,7 +308,7 @@ All diagnostic errors are logged to `logs/crash.log`:
 | **`AURA-ERR-7004`** | XMPP MUC Join Failed | Verify room JID syntax (e.g. `broadcasts@conference.domain.com`) and room permissions. |
 | **`AURA-ERR-8001`** | VOIP Connect Failed | Verify host/port and that the Mumble server is reachable; toggle 'Allow Self-Signed TLS' if using internal certs. |
 | **`AURA-ERR-8002`** | VOIP Auth Failed | Verify pilot name and server password with your alliance auth team. |
-| **`AURA-ERR-8003`** | VOIP Opus Codec Missing | Run `tools/fetch_voip_runtime.py` to provision `voip_runtime/opus.dll`, then restart A.U.R.A. |
+| **`AURA-ERR-8003`** | VOIP Opus Codec Missing | Place `opus.dll` in `A.U.R.A. Source/voip_runtime/` on Windows (or install system `libopus` on Linux), then restart A.U.R.A. |
 | **`AURA-ERR-8004`** | VOIP Audio Device Error | Check default microphone/speaker permissions and re-pick devices in the VOIP tab. |
 | **`AURA-ERR-8005`** | VOIP Channel Join Failed | Verify the channel path spelling (e.g. `Fleet 1 / Reserves`) and your channel access. |
 
@@ -320,11 +316,13 @@ All diagnostic errors are logged to `logs/crash.log`:
 
 ## 14. Linux, Steam Deck & Proton Compatibility
 
-Native Linux packaging lives in a **separate repository**: [A.U.R.A.-eve-tool-linux](https://github.com/JeffTheNerdDev96/A.U.R.A.-eve-tool-linux). This Windows tree can still be run under **Valve Proton**, GE-Proton, Proton Experimental, or a standard Wine prefix.
+Native Linux support has been **migrated back into this unified repository** under [`linux/`](linux/README.md) — sharing the same `A.U.R.A. Source/` codebase as Windows.
 
-1. **Standalone Installation:** Run `AURA_Setup_v0.7.1-alpha.6.exe` via Proton, or copy the application folder to your Linux drive.
-2. **Add Non-Steam Game:** In Steam, click **Add a Non-Steam Game** and point at the installed Windows executable (or `scripts/run.bat` / `scripts/Launch_A.U.R.A_Debug.bat` from a source checkout). Prefer the Linux edition repo when you want a native launcher.
-3. **Compatibility:** Under shortcut Properties → **Compatibility** → select **Proton 11** or Proton Experimental.
-4. **Chatlog Auto-Discovery:** Steam installations auto-discover the EVE Online log directory under:
-   `~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Chatlogs`
-5. **Vulkan Compute:** Hardware acceleration passes directly through Proton's `vulkan-1.dll` to host Mesa RADV or NVIDIA drivers.
+- **Native Linux *(Experimental — Debian/Ubuntu, Fedora, Arch, openSUSE)*:** Run `./linux/install.sh` from the repository root, then launch with `./linux/run_aura.sh` (or `aura`). Supports Wayland/X11, system `libopus`, Tesseract OCR, and automatic EVE log discovery across Steam Proton, Flatpak Steam, Lutris, and Wine.
+- **Steam Proton 11+ (Primary Verified Beta Layer & Immutable Distros like SteamOS / Bazzite):**
+  1. **Proton / Windows Setup:** Run via `scripts/run.bat` (or `AURA_Setup_v1.0-beta.exe` once the standalone installer is released), or copy the application folder to your Linux drive.
+  2. **Add Non-Steam Game:** In Steam, click **Add a Non-Steam Game** and point at the Windows executable (or `scripts/run.bat` / `scripts/Launch_A.U.R.A_Debug.bat`).
+  3. **Compatibility:** Under shortcut Properties → **Compatibility** → select **Proton 11** or Proton Experimental.
+  4. **Chatlog Auto-Discovery:** Steam installations auto-discover the EVE Online log directory under:
+     `~/.steam/steam/steamapps/compatdata/8500/pfx/drive_c/users/steamuser/Documents/EVE/logs/Chatlogs`
+  5. **Vulkan Compute:** Hardware acceleration passes directly through Proton's `vulkan-1.dll` to host Mesa RADV or NVIDIA drivers.

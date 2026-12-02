@@ -1,5 +1,5 @@
 # A.U.R.A. Developer Guide
-**v0.7.1-alpha.6 — Pure Modular Architecture**
+**v1.0-beta — Pure Modular Architecture**
 
 Internal reference for contributors and engineers working on the A.U.R.A. codebase.
 
@@ -16,10 +16,9 @@ A.U.R.A. Source/
 ├── scripts/                       # Application runtime launchers
 │   ├── Launch_A.U.R.A_Debug.bat   # Low-level debug launcher with runtime probe
 │   └── run.bat                    # Production launcher script
-├── bat scripts for install/       # Hardware-specific venv/wheel installer scripts
 │
 ├── core/                          # Cross-cutting foundational infrastructure
-│   ├── version.py                 # Single source of truth for version (v0.7.1-alpha.6)
+│   ├── version.py                 # Single source of truth for version (v1.0-beta)
 │   ├── event_bus.py               # Asynchronous Qt EventBus singleton
 │   ├── events.py                  # Strongly-typed event dataclasses
 │   ├── base_subsystem.py          # Subsystem lifecycle contract
@@ -29,7 +28,7 @@ A.U.R.A. Source/
 │   ├── lifecycle.py               # Memory purging, temp file cleaning, crash hooks
 │   ├── eve_data.py                # SDE ship database & tactical metadata
 │   ├── eve_ships_data.py          # Exact canonical ship Dogma attributes
-│   ├── eve_modules_data.py        # 539+ Canonical Dogma modules and slot racks
+│   ├── eve_modules_data.py        # 600+ Canonical Dogma, Faction, Deadspace, Vorton, Breacher & Synchronizer modules
 │   ├── eve_wormhole_data.py       # J-space statics, classes, and C1-C6 weather matrices
 │   ├── eve_market_data.py         # Offline mineral baselines, ore reprocessing & haulers
 │   └── eve_pi_data.py             # Planetary Industry schematics & POCO export tax
@@ -69,8 +68,17 @@ A.U.R.A. Source/
 │       ├── xmpp_tab.py            # XMPP tactical communications & broadcast pings
 │       └── voip_tab.py            # Mumble voice session, channel tree & text stream
 │
-├── bat scripts for install/       # Organized environment install and venv scripts
+├── bat scripts for install/       # Windows hardware-specific venv/wheel installer scripts
+├── requirements/                  # Shared requirements-base.txt + Windows overlays
 └── tools/                         # Build, packaging, diagnostics & tests
+
+linux/                             # Unified native Linux subfolder (Experimental)
+├── install.sh                     # Distro-aware installer (Debian/Ubuntu, Fedora, Arch, openSUSE)
+├── run_aura.sh                    # Symlink-safe & space-safe Wayland/XCB launcher
+├── aura.desktop                   # FreeDesktop application entry template
+├── verify_backend.py              # Real model-load & OpenVINO driver verification script
+├── requirements/                  # Linux Python deltas (pytesseract, optional OpenVINO)
+└── README.md                      # Linux quickstart & distro verification matrix
 ```
 
 Live Intel Radar and A.U.R.A. Chat are assembled in `ui/app_window.py` rather than dedicated files under `ui/tabs/`. Canonical tab order:
@@ -128,7 +136,7 @@ Run the master test runner from `A.U.R.A. Source` when `tools/` is present local
 The automated test runner executes the following suites:
 1. `tools/tests/test_codebase_integrity.py` — Full compilation, syntax verification, EventBus messaging, Map BFS routing, Fleet composition, Fitting stats, and Version integrity.
 2. `tools/tests/test_all_subsystems.py` — Subsystem service lifecycles, service registration, Anokis WH topology, XMPP Chat, and VOIP (Mumble) sessions.
-3. `tools/tests/test_ui_integration.py` — Headless Qt UI test suite loading all 9 operational tabs.
+3. `tools/tests/test_ui_integration.py` — Headless Qt UI test suite loading all 11 operational tabs.
 4. `tools/tests/test_lifecycle_and_memory.py` — Subsystem teardown, cache clearance, and garbage-collected memory purge.
 5. `tools/tests/test_feed_filter.py` — Intel Radar threat filters, keyword matching, and regex classification rules.
 6. `tools/tests/test_fleet_comp_parse.py` — D-Scan and fleet roster clipboard parsing heuristics.
@@ -139,7 +147,9 @@ The automated test runner executes the following suites:
 
 ## 5. Diagnostic Error Codes (`AURA-ERR-xxxx`)
 
-All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source/core/error_handler.py) (`AURAErrorCode`). Diagnostics are logged to `logs/crash.log`:
+All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source/core/error_handler.py) (`AURAErrorCode`). Diagnostics are logged to `%LOCALAPPDATA%\aura\logs\crash.log` on Windows or `~/.local/share/aura/logs/crash.log` on Linux (override with `AURA_LOG_DIR` or `AURA_PORTABLE=1`).
+
+> **Runtime Notes:** `entry/app.py`, `scripts/run.bat`, and `linux/run_aura.sh` export `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` so `pymumble==1.6.1` operates cleanly alongside `protobuf==7.36.2`. Optional Proton/Wine fallback DLLs (`bootstrap/wine_dlls/`) are only populated during standalone packaging builds.
 
 | Series | Domain |
 |---|---|
@@ -162,7 +172,7 @@ All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source
 
 | Script | Purpose & Usage |
 |---|---|
-| `build_installer.py` | Compiles the single-executable setup wizard (`AURA_Setup_v0.7.1-alpha.6.exe`) via PyInstaller: freezes the PyQt6 installer GUI and the `AURA_Launcher.exe` stub, stages the Mumble VOIP Opus codec, bundles the MSVC CRT DLLs, and embeds the core application payload zip. |
+| `build_installer.py` | Compiles the single-executable setup wizard (`AURA_Setup_<VERSION>.exe`, derived dynamically from `core/version.py`) via PyInstaller: freezes the PyQt6 installer GUI and the `AURA_Launcher.exe` stub, stages the Mumble VOIP Opus codec, bundles the MSVC CRT DLLs, and embeds the core application payload zip. |
 | `build_standalone.py` | Builds the portable `onedir` distribution (`A.U.R.A Distro/Standalone/`) bundling the pre-configured Python runtime, Qt6 libraries, and model weights. |
 | `installer_gui.py` | Full-featured PyQt6 graphical wizard setup application that handles hardware co-processor probing, component installation, Mumble VOIP Opus codec provisioning (`--no-voip` to skip), desktop shortcut generation, and log path discovery. |
 | `launcher.py` | Production executable entrypoint stub for frozen builds. Configures environment paths, sanitizes runtime flags, and launches `app.py`. |
@@ -196,7 +206,7 @@ All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source
 |---|---|
 | `test_codebase_integrity.py` | Codebase compilation, AST syntax validation, EventBus singleton operations, Map BFS routing, fleet composition analysis, and version alignment. |
 | `test_all_subsystems.py` | Subsystem service lifecycle, registration, Anokis wormhole chain topology, XMPP client event flow, and VOIP Mumble channel text/telemetry. |
-| `test_ui_integration.py` | Headless Qt application initialization, window chrome integrity, and 9-tab rendering. |
+| `test_ui_integration.py` | Headless Qt application initialization, window chrome integrity, and 11-tab rendering. |
 | `test_lifecycle_and_memory.py` | Memory purging, attachment cache cleanup, and subsystem disposal validation. |
 | `test_feed_filter.py` | Intel Radar feed filters (All Activity, Exclude Clears, Medium+, High+, Critical, and Hide CLR). |
 | `test_fleet_comp_parse.py` | Robustness of D-Scan and fleet roster clipboard parsing across varied EVE client formats. |

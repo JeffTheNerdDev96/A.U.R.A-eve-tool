@@ -27,7 +27,7 @@ Adaptive Underworld Recon Array (Angel Cartel Cybernetics Division).
 Integrated tactical tools:
 - Live EVE Online chat log tailer & Live Intel Radar stream
 - D-Scan fleet analyzer (fleet breakdown and threat ranking)
-- Fitting Lab & Optimizer (EFT parsing and role-based AI fitting review)
+- Fitting Lab & Optimizer (EFT parsing, offline CCP SDE Dogma simulation, and AI fitting review)
 - Multiformat screenshot & document ingestion
 - Dual Intel & AMD NPU hardware acceleration telemetry
 - Automated real-time threat response matrix
@@ -528,9 +528,7 @@ class CreditsDialog(QDialog):
           <h3 style="{h}">Neural Model &amp; Local Inference Stack</h3>
           <ul>
             <li><a href="https://huggingface.co/microsoft/Phi-4-mini-instruct" style="{link}">Microsoft Phi-4 Mini Instruct</a>
-            — bundled 3.8B multilingual reasoning model, Q4_K_M GGUF runtime default (Microsoft Research).</li>
-            <li><a href="https://huggingface.co/JeffTheNerdDev96/AURA-Eve-Tactical-Instruct-3.8B" style="{link}">AURA-Eve-Tactical-Instruct-3.8B</a>
-            — planned fine-tuned tactical weights for New Eden doctrine and combat analysis; not the current default (JeffTheNerdDev96).</li>
+            — bundled 3.8B local support model (Q4_K_M GGUF) powering A.U.R.A.'s offline EVE Online copilot companion (Microsoft Research).</li>
             <li><a href="https://github.com/ggerganov/llama.cpp" style="{link}">llama.cpp (Georgi Gerganov)</a>
             — core GGUF tensor runtime, SIMD AVX2/AVX-512 vector math, and Q4_K_M quantization.</li>
             <li><a href="https://github.com/abetlen/llama-cpp-python" style="{link}">llama-cpp-python (Andrei Betlen)</a>
@@ -570,8 +568,9 @@ class CreditsDialog(QDialog):
             — real-time CPU, RAM, GPU, and process telemetry.</li>
             <li><a href="https://python-pillow.org" style="{link}">Pillow</a>
             — multimodal screenshot resizing, format conversion, and image preprocessing (Alex Clark &amp; Pillow Contributors).</li>
-            <li><a href="https://pypi.org/project/winocr/" style="{link}">winocr</a>
-            — Windows.Media.Ocr ctypes wrapper (winocr contributors).</li>
+            <li><a href="https://pypi.org/project/winocr/" style="{link}">winocr</a> /
+            <a href="https://github.com/madmaze/pytesseract" style="{link}">pytesseract &amp; Tesseract OCR</a>
+            — local optical character recognition (Windows.Media.Ocr on Windows; Tesseract OCR on Linux).</li>
             <li><a href="https://github.com/py-pdf/pypdf" style="{link}">pypdf</a> — tactical PDF briefing document ingestion (py-pdf team).</li>
             <li><a href="https://github.com/python-openxml/python-docx" style="{link}">python-docx</a> — Microsoft Word document ingestion (Steve Canny).</li>
             <li><a href="https://openpyxl.readthedocs.io" style="{link}">openpyxl</a> — tactical spreadsheet (.xlsx) data ingestion (Eric Gazoni, Charlie Clark).</li>
@@ -676,7 +675,7 @@ class MainWindow(QMainWindow):
         self._shutdown_done = False
         
         self.last_auto_response_time = 0
-        self.auto_response_cooldown = 10  # Seconds between automated AURA voice alerts
+        self.auto_response_cooldown = 10  # Minimum seconds between automated threat responses
         
         # Full name preserved in window title bar
         self.setWindowTitle(config.display_title)
@@ -769,7 +768,7 @@ class MainWindow(QMainWindow):
 
         main_layout.addWidget(chrome)
 
-        # Legacy label refs for any code that still touches them (hidden)
+        # Hidden compatibility stubs (replaced by address_bar)
         self.piloted_ship_lbl = QLabel()
         self.piloted_ship_lbl.hide()
         self.location_lbl = QLabel()
@@ -1726,7 +1725,7 @@ class MainWindow(QMainWindow):
         self._reapply_feed_filters()
 
     def _on_custom_filter_text_changed(self, text: str):
-        # Debounce custom channel filtering by 250ms on rapid typing (OPT-PERF-03)
+        # Debounce custom channel filtering by 250ms on rapid typing
         self._custom_channel_debounce_timer.start(250)
 
     def _on_debounced_custom_filter_text_changed(self):
@@ -2119,7 +2118,6 @@ class MainWindow(QMainWindow):
         self.send_btn.hide()
         self.stop_btn.show()
         self.stop_btn.setEnabled(True)
-        QApplication.processEvents()
 
         # Capture live multi-subsystem telemetry snapshot
         telemetry: Dict[str, Any] = {
@@ -2244,7 +2242,7 @@ class MainWindow(QMainWindow):
             self._refresh_attachment_chips()
 
     def _calculate_context_tokens(self) -> int:
-        """Fast token estimate using byte-length heuristic (avoids .split() allocations on UI thread)."""
+        """Fast token estimate using character-length heuristic (avoids .split() allocations on UI thread)."""
         total_chars = sum(len(msg.get("content", "")) for msg in self.chat_history)
         return total_chars // 4  # ~4 chars per token for English text
 
