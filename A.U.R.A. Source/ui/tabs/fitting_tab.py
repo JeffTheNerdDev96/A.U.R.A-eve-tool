@@ -467,7 +467,7 @@ class MobilityWidget(QWidget):
 
 
 class OffenseTankWidget(QWidget):
-    """Displays Pyfa-grade Offense (DPS / Volley) and Active/Passive Tank (EHP/s) telemetry."""
+    """Displays full CCP SDE Dogma Offense (DPS / Volley) and Active/Passive Tank (EHP/s) telemetry."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -578,7 +578,7 @@ class FittingLabWidget(QWidget):
         self.skill_combo = QComboBox()
         self.skill_combo.addItems(["Skills: All V", "Skills: All IV", "Skills: All 0"])
         self.skill_combo.setFixedWidth(120)
-        self.skill_combo.setToolTip("Character skill profile for Dogma calculations (All V matches Pyfa default)")
+        self.skill_combo.setToolTip("Character skill profile for Dogma calculations (All V default)")
         self.skill_combo.currentIndexChanged.connect(lambda _: self._refresh_stats())
         ch.addWidget(self.skill_combo)
         root.addWidget(chrome)

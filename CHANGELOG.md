@@ -13,12 +13,25 @@ Ahead of each full release, changelogs appear on the active development branch. 
 ---
 
 
-## [v1.0-beta] — 2026-11-29 *(In Development — `v1.0-beta` Branch)*
+## [v1.0-beta] — 2026-12-02 *(In Development — `v1.0-beta` Branch)*
 
-Feature-complete offline all-in-one beta release featuring dynamic versioning, refreshed 2026 EVE SDE/market/faction module data, Microsoft Phi-4 Mini local copilot refinement, unified Linux migration (`linux/`, *Experimental*), and full adversarial security and correctness hardening.
+Feature-complete offline all-in-one beta release featuring a full Fenris Creations / CCP game data Dogma fitting engine (`data/eve_dogma.sqlite`), dynamic versioning, refreshed 2026 EVE SDE/market/module data, Microsoft Phi-4 Mini local copilot refinement, unified Linux migration (`linux/`, *Experimental*), and full adversarial security and correctness hardening.
 
 ### Changed
 
+- **Full Fenris Creations / CCP Game Data Dogma Fitting Engine & Fitting Lab Overhaul (`data/eve_dogma.sqlite`, `core/sde_store.py`, `core/eve_data.py`, `core/eve_modules_data.py`, `core/eve_ships_data.py`, `subsystems/fitting/engine.py`, `subsystems/fitting/stats.py`, `subsystems/fitting/parser.py`, `ui/tabs/fitting_tab.py`, `USER_GUIDE.md`):**
+  - **Official CCP SDE SQLite Backend (`data/eve_dogma.sqlite`, `core/sde_store.py`, `subsystems/fitting/sde_store.py`):** Replaced ~17,700 lines of hardcoded static module and ship dictionaries in `core/eve_modules_data.py` and `core/eve_ships_data.py` with a thread-safe, read-only SQLite store (`DogmaSDEStore`) backed directly by the official CCP Static Data Export. Covers all **428+ published ship hulls**, **4,065+ modules/rigs/subsystems**, **1,017+ charges/ammunition/scripts**, **154 drones**, **1,308 implants/boosters**, and **513 skills** with exact CCP Dogma attributes and zero estimated values. Updated `core/eve_data.py` to merge all published SDE hulls and 4,000+ modules into `SHIP_DATABASE` and `MODULE_DATABASE`.
+  - **Full Dogma Modifier Graph Engine (`subsystems/fitting/engine.py`):** Implemented `DogmaFitEngine` evaluating exact CCP SDE modifier graphs (`ItemModifier`, `LocationModifier`, `LocationGroupModifier`, `LocationRequiredSkillModifier`, `OwnerRequiredSkillModifier`, and bidirectional module↔charge `otherID` links) in canonical EVE operator precedence (`PreAssign` → `PreMul` → `PreDiv` → `ModAdd` → `ModSub` → `PostMul` → `PostDiv` → `PostPercent` → `PostAssign`).
+  - **Exact Stacking Penalties & Simulations (`subsystems/fitting/engine.py`, `subsystems/fitting/stats.py`):**
+    - Applied canonical EVE stacking penalty curves (`S(n) = exp(-((n-1)/2.67)^2)`) with separate positive/negative chains strictly to non-stackable attributes (`stackable == 0`) from module/rig/charge/subsystem sources, preserving unpenalized exemptions for skills, ship bonuses, implants, `Damage Control`, `Assault Damage Control`, and `Reactive Armor Hardener`.
+    - Added exact Turret, Missile, Entropic Disintegrator, and Drone DPS & Volley (with loaded charges/ammo and ship/skill/module bonuses), Active Shield/Armor Repair and Passive Shield Regen (`EHP/s`), Omni and Lowest-Resistance EHP across Shield/Armor/Hull, closed-form event-driven capacitor simulation (stability, equilibrium %, depletion countdown, Cap Booster injections), sub-warp mobility (mass, agility, align time, cold/AB/MWD speed, MWD signature bloom, warp speed), and targeting telemetry (lock range, max locked targets, scan resolution, sensor strength).
+    - Rebuilt fitting validation (`validate_module_fit`) on exact CCP SDE rules for turret/launcher hardpoints (effects 42/40), rack slot limits (including dynamic T3 Strategic Cruiser subsystem slot/hardpoint bonuses), rig size compatibility, and `maxGroupFitted` restrictions.
+  - **Fitting Lab UI & EFT Charge Support (`subsystems/fitting/parser.py`, `ui/tabs/fitting_tab.py`, `USER_GUIDE.md`):**
+    - Preserved raw `Module, Charge` EFT lines (`high_slots_raw`, `mid_slots_raw`, `low_slots_raw`) in `FittingParser` so loaded ammo, scripts, and cap booster charges round-trip cleanly into Dogma calculations and EFT exports.
+    - Added a **Skill Profile** selector (`Skills: All V`, `Skills: All IV`, `Skills: All 0`) across all 513 EVE skills (defaulting to All V).
+    - Added **right-click slot context menus** on fitted modules to load/unload compatible SDE charges/ammo, toggle module states (`Auto`, `Active`, `Overheated`, `Offline`) with visual styling, or remove modules.
+    - Added the **Offense & Tank** readout (`OffenseTankWidget`: Total/Turret/Missile/Drone DPS & Volley, Active/Passive Tank EHP/s, and Drone count/bandwidth/bay capacity) and expanded **Navigation & Targeting** (`MobilityWidget`) with cold vs. active speed, signature radius, lock range, max locked targets, and scan resolution.
+    - Added `Subsystem` to the module slot filter, capped initial module list rendering (`250` unfiltered / `400` filtered) for smooth UI performance across 4,000+ modules, and updated `USER_GUIDE.md` to document the upgraded Dogma engine.
 - **Beta Promotion (`v1.0-beta`):** Bumped canonical product version to `v1.0-beta` in `A.U.R.A. Source/core/version.py` (`VERSION`, `__version__`, `APP_VERSION`) on the dedicated `v1.0-beta` branch (not merged to `main`; standalone installer deferred).
 - **Dynamic Versioning & Housekeeping:**
   - Updated `A.U.R.A. Source/scripts/run.bat` and `A.U.R.A. Source/bat scripts for install/_bootstrap_venv.bat` to read `VERSION` dynamically from `core/version.py` rather than hardcoding release tags.
