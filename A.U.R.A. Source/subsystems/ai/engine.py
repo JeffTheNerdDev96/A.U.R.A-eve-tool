@@ -22,10 +22,10 @@
 """
 Angel Cartel A.U.R.A. Neural Inference Engine.
 
-Combines the Adaptive Underworld Recon Array tactical persona, NPU-prioritized hardware
-acceleration, and multi-turn combat reasoning for EVE Online. UnifiedInferenceEngine owns
-GGUF load/unload and token streaming, NeuralHardwareCoProcessor drives the OpenVINO NPU/GPU
-mesh, and tactical grounding comes from core.eve_data.get_tactical_grounding.
+UnifiedInferenceEngine manages local GGUF model load/unload and token streaming via
+llama.cpp (CUDA/Vulkan/CPU), NeuralHardwareCoProcessor handles optional OpenVINO/DirectML
+device arming (with background stream-mesh disabled), and tactical grounding comes from
+core.eve_data.get_tactical_grounding.
 """
 import os
 import sys
@@ -56,7 +56,7 @@ _PATH_RESOLVED: bool = False
 
 
 def find_model_file() -> Optional[str]:
-    """Scans candidate paths to locate the Phi-4 Mini model_q4.gguf file with caching."""
+    """Locate and cache the configured GGUF model file across candidate directories."""
     global _CACHED_MODEL_PATH, _PATH_RESOLVED
     if _PATH_RESOLVED and _CACHED_MODEL_PATH and os.path.exists(_CACHED_MODEL_PATH):
         return _CACHED_MODEL_PATH
@@ -278,8 +278,8 @@ def _load_llama_with_timeout(llama_kwargs: Dict[str, Any], timeout_sec: float):
 
 class NeuralHardwareCoProcessor:
     """
-    Hardware-accelerated neural tensor co-processor supporting Intel NPU, AMD Ryzen AI NPU, GPU, and CPU.
-    Runs continuous asynchronous tensor calculations during model inference to maximize NPU / GPU hardware utilization.
+    Optional OpenVINO / DirectML co-processor helper.
+    Continuous stream-mesh execution is disabled to avoid contending with llama.cpp for GPU/NPU resources.
     """
     def __init__(self, detector: HardwareDetector):
         self.detector = detector
@@ -474,9 +474,8 @@ class NeuralHardwareCoProcessor:
 
 class UnifiedInferenceEngine:
     """
-    Direct Neural Model Inference Engine customized for EVE Online Angel Cartel A.U.R.A.
-    Powered by Microsoft Phi-4 Mini (3.8B Reasoning Core).
-    Features lazy on-demand initialization to ensure near-instant app boot (<300ms) and minimal standby RAM.
+    Local llama.cpp GGUF inference engine for A.U.R.A.
+    Uses lazy on-demand loading for fast app startup and minimal standby RAM.
     """
     def __init__(self, eager_load: bool = False):
         self.detector = HardwareDetector()
@@ -749,7 +748,7 @@ class UnifiedInferenceEngine:
 
 
     def _prune_context(self, history: List[Dict[str, str]], current_prompt: str, max_tokens: int = 1500) -> List[Dict[str, str]]:
-        """Prunes oldest conversation turns to fit within token budget using fast byte-length heuristic."""
+        """Prune oldest conversation turns to fit within token budget using a ~4 chars/token heuristic."""
         # ~4 chars per token for English text; cheaper than allocating .split() results.
         def _est_tokens(text: str) -> int:
             return max(1, len(text) // 4)
@@ -909,7 +908,7 @@ class UnifiedInferenceEngine:
                                 break
                             current_line_buf = parts[-1]
 
-                        # Prevent echoing of secondary mock context headers after generating content
+                        # Stop if the model starts echoing injected grounding context headers
                         if tokens_generated > 30 and any(header in token_text for header in [
                             "[Tactical Grounding:", "[Verified Tactical Grounding", "[EVE TACTICAL AXIOMS", "[EVE COMBAT AXIOMS",
                             "[TACTICAL INTEL MATRIX", "[COMBAT ROLE DOCTRINE"

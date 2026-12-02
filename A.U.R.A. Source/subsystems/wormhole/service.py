@@ -66,12 +66,12 @@ class WormholeSubsystem(BaseSubsystem):
 
     @override
     def start(self) -> bool:
-        """Starts active chain monitoring / timers."""
+        """Marks the wormhole subsystem as running."""
         return super().start()
 
     @override
     def stop(self) -> bool:
-        """Cleans up timers and memory buffers."""
+        """Clears the active chain and stops the subsystem."""
         self.active_chain = None
         return super().stop()
 

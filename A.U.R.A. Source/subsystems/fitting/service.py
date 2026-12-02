@@ -118,7 +118,6 @@ class FittingSubsystem(BaseSubsystem):
             rejected_modules=rejected_modules,
         )
 
-        # Emit event
         evt = FittingCalculatedEvent(
             ship_name=parsed.ship_name,
             fit_name=parsed.fit_name,
@@ -134,7 +133,7 @@ class FittingSubsystem(BaseSubsystem):
         return parsed
 
     def publish_computed_stats(self, ship_name: str, fit_name: str, stats: dict) -> None:
-        """Publish live fitting-lab stats onto the EventBus."""
+        """Publish live fitting-lab EHP and CPU/PG usage onto the EventBus (DPS and cap fields default to 0/False)."""
         cpu_out = float(stats.get("cpu_output") or 1.0) or 1.0
         pg_out = float(stats.get("pg_output") or 1.0) or 1.0
         self.event_bus.publish(

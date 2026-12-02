@@ -20,8 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-VOIP Tab, part 1: session header, channel tree, and audio controls.
-Alliance Mumble voice with ephemeral credentials and push-to-talk audio.
+VOIP Tab: alliance Mumble session header, channel tree, push-to-talk audio controls, and channel text stream (ephemeral credentials).
 """
 
 from __future__ import annotations

@@ -559,7 +559,7 @@ else
         mkdir -p "${MODEL_DEST_DIR}"
         echo "[+] Downloading Microsoft Phi-4 Mini (~2.5 GB) to '${MODEL_DEST_FILE}'..."
         curl --proto '=https' --tlsv1.2 -fL -C - --progress-bar -o "${MODEL_DEST_FILE}.part" "${MODEL_URL}"
-        # Verify GGUF magic header ('GGUF') and minimum weight size (> 100 MB) before promoting (INS-03)
+        # Verify GGUF magic header ('GGUF') and minimum weight size (> 100 MB) before promoting
         if ! "${VENV_PY}" -c "import sys; p=sys.argv[1]; f=open(p,'rb'); h=f.read(4); f.seek(0,2); sz=f.tell(); f.close(); sys.exit(0 if h==b'GGUF' and sz>100_000_000 else 1)" "${MODEL_DEST_FILE}.part"; then
             echo "[X] Downloaded GGUF failed header/size validation. Removing corrupted .part file." >&2
             rm -f "${MODEL_DEST_FILE}.part"
@@ -592,7 +592,7 @@ DESKTOP_DIR="${HOME}/.local/share/applications"
 BIN_DIR="${HOME}/.local/bin"
 mkdir -p "${DESKTOP_DIR}" "${BIN_DIR}"
 
-# Use Python literal replacement instead of sed to safely handle |, &, \, and quotes in paths (INS-05)
+# Use Python literal replacement instead of sed to safely handle |, &, \, and quotes in paths
 AURA_LINUX_DIR="${LINUX_DIR}" AURA_SOURCE_DIR="${SOURCE_DIR}" "${VENV_PY}" -c "
 import os, pathlib
 src = pathlib.Path(os.environ['AURA_LINUX_DIR']) / 'aura.desktop'

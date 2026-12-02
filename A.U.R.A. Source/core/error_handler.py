@@ -68,7 +68,7 @@ class AURAErrorCode:
     ERR_5001_WORKER_CRASH = "AURA-ERR-5001"
     ERR_5002_MODEL_SWITCH_FAILED = "AURA-ERR-5002"
 
-    # 6000 Series: Wormhole & Anokis Chain Mapping Topology
+    # 6000 Series: Wormhole & Anoikis Chain Mapping Topology
     ERR_6001_WH_TOPOLOGY_INVALID = "AURA-ERR-6001"
     ERR_6002_WH_SIGNATURE_PARSE = "AURA-ERR-6002"
 

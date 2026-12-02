@@ -79,7 +79,6 @@ class ReprocessingCalculator:
             items.append(MineralYieldItem(mineral, qty, price, round(subtotal, 2)))
             total_mineral_isk += subtotal
 
-        # Calculate raw ore valuation based on baseline mineral price or ore proxy
         ore_unit_price = lookup_market_price(ore_name)
         raw_ore_isk = ore_unit_price * units
 

@@ -404,7 +404,7 @@ class DogmaSDEStore:
             if eid == EFF_ONLINE:
                 continue
             ed = self.effects.get(eid)
-            if ed and ed.effect_category in (1, 2, 3):
+            if ed and ed.effect_category in (1, 2, 3):  # 1=Activation, 2=Target, 3=Area
                 return True
         return False
 

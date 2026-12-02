@@ -46,7 +46,7 @@ def _finalize_text(text: str) -> str:
 
 
 class ImagePreprocessor:
-    """Hardware-accelerated visual reader and neural OCR processor for EVE screenshots."""
+    """Preprocesses EVE screenshots with Pillow and extracts text via WinOCR (Windows) or pytesseract."""
     
     @staticmethod
     def analyze_image_content(image_path: str) -> Dict[str, Any]:
@@ -89,7 +89,7 @@ class ImagePreprocessor:
                 except Exception as exc:
                     log_soft_failure("ImagePreprocessor.analyze_image_content.winocr", exc)
 
-            # Fallback to pytesseract on POSIX or when WinOCR is unavailable on Windows/Proton (PLT-02)
+            # Fallback to pytesseract on POSIX or when WinOCR is unavailable on Windows/Proton
             if not extracted_lines:
                 try:
                     import pytesseract

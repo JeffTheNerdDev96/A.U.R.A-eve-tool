@@ -271,7 +271,7 @@ def _probe_linux_hardware() -> Tuple[List[Dict[str, Any]], bool, bool]:
 class HardwareDetector:
     """
     Discovers and classifies available compute hardware units on the host machine.
-    Scans for Intel & AMD & Qualcomm NPUs, Dedicated & Integrated GPUs (NVIDIA, AMD, Intel), and CPU capabilities.
+    Scans for Intel & AMD NPUs, dedicated & integrated GPUs (NVIDIA, AMD, Intel), and CPU capabilities.
     """
     def __init__(
         self,
@@ -708,7 +708,7 @@ class DynamicHardwareRouter:
     def estimate_tokens(self, text: str) -> int:
         if not text:
             return 1
-        # Fast character heuristic: ~3.8 chars per token for dense technical text with zero heap allocations
+        # Fast ~4 chars/token heuristic (avoids tokenizer overhead).
         return max(1, len(text) // 4)
 
     def route_workload(

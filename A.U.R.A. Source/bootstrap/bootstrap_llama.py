@@ -19,7 +19,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
-"""Bootstrap llama-cpp-python DLL search paths (CUDA / Vulkan wheels on Windows)."""
+"""Bootstrap llama-cpp-python shared-library/DLL search paths (CUDA / Vulkan on Windows & Linux)."""
 from __future__ import annotations
 
 import glob

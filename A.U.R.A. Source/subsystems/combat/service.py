@@ -55,7 +55,7 @@ class CombatSubsystem(BaseSubsystem):
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
 
-        # Rolling damage volleys (max 120s buffer)
+        # Rolling damage volley buffers (up to 2,000 recent volleys each)
         self._incoming_volleys: deque[DamageVolley] = deque(maxlen=2000)
         self._outgoing_volleys: deque[DamageVolley] = deque(maxlen=2000)
 
@@ -179,7 +179,6 @@ class CombatSubsystem(BaseSubsystem):
                     "quality": record.quality,
                 })
 
-                # Publish event
                 self.event_bus.publish(CombatDamageEvent(
                     target=record.target,
                     attacker=record.attacker,
@@ -193,7 +192,7 @@ class CombatSubsystem(BaseSubsystem):
                 ))
 
             elif isinstance(record, EWARAction):
-                # Only incoming EWAR debuffs on You are tracked as active hostile debuffs (BUG-COMBAT-03)
+                # Track only incoming EWAR applied to You as active hostile debuffs
                 if record.target.lower() == "you":
                     key = (record.attacker, record.ewar_type)
                     self._active_ewar[key] = record
@@ -531,7 +530,7 @@ class CombatSubsystem(BaseSubsystem):
                         self._file_positions[path] = last_pos + consumed
 
                         if new_bytes:
-                            # Clean decoding without NUL pollution (BUG-COMBAT-01)
+                            # Decode chunk and strip stray NUL/BOM characters
                             text = new_bytes.decode(enc, errors="replace").replace("\x00", "").replace("\ufeff", "")
                             buffered = self._partial_buffers.get(path, "") + text
                             if not text.endswith(("\n", "\r")):

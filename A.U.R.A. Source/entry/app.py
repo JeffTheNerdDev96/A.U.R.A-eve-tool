@@ -25,7 +25,7 @@ Angel Cartel EVE Online Tactical AI Assistant.
 """
 import sys
 import os
-# Ensure legacy pymumble protobuf descriptors work alongside protobuf 7.x regardless of import order (DEP-02)
+# Ensure legacy pymumble protobuf descriptors work alongside protobuf 7.x regardless of import order.
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 import ctypes
 import traceback
@@ -50,9 +50,6 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-
-# Ensure legacy Protobuf stubs (e.g. pymumble) load under Protobuf 7.x+
-os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
 # 0. Strict Python 3.12+ Architecture Requirement
 if sys.version_info < (3, 12):
@@ -90,7 +87,7 @@ if sys.platform == "win32":
         except (OSError, AttributeError):
             pass
 
-# 2. Automated Stale Cache & Temporary File Cleaner
+# 2. Qt Runtime Bootstrap, Log Cleanup & Thread Crash Hook
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from bootstrap import configure_qt_paths

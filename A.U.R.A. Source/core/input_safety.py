@@ -171,7 +171,7 @@ def parse_float_safe(val_str: Any) -> float:
     elif "." in s:
         parts = s.split(".")
         # Only treat dots as thousands separators when multi-group (e.g. "1.250.000").
-        # Single-dot values like "1.250" or "1.500" are standard English decimal floats (COR-01).
+        # Single-dot values like "1.250" or "1.500" are standard English decimal floats.
         if len(parts) > 2:
             s = s.replace(".", "")
     try:

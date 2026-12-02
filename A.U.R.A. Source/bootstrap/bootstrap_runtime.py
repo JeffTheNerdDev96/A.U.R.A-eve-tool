@@ -53,6 +53,7 @@ _WINE_PRELOAD_DLLS = (
     "Qt6Gui.dll",
     "Qt6Widgets.dll",
 )
+# Retain os.add_dll_directory() handles so GC does not unregister them.
 _DLL_DIR_HANDLES: list = []
 
 
@@ -83,7 +84,7 @@ def _add_dll_dir(path: str) -> None:
 
 
 def _win_isolate_dll_search(qt_bin: str, meipass: Optional[str] = None) -> None:
-    """Ensure kernel DLL directory search is set on Windows & Wine/Proton."""
+    """Restrict kernel DLL search order on native Windows (skipped under Wine/Proton)."""
     if sys.platform != "win32":
         return
     try:

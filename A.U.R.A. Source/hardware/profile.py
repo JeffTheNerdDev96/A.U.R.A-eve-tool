@@ -132,7 +132,7 @@ GPU_MATCHERS = {
 
 
 def profile_json_path() -> str:
-    # profile.py lives inside A.U.R.A. Source/hardware/; parent is A.U.R.A. Source (INS-01)
+    # profile.py lives inside A.U.R.A. Source/hardware/; parent is A.U.R.A. Source.
     source_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(source_dir, "requirements", "hardware_profile.json")
 

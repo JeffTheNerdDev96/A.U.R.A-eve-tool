@@ -206,8 +206,9 @@ class CombatLogParser:
 
     @staticmethod
     def _parse_timestamp(time_str: str) -> float:
+        # EVE gamelogs use UTC; fall back to local time if within 5 min of wall clock (e.g., local test logs).
         try:
-            # Fast-path integer slicing: avoids strptime regex & format-string overhead (~3.4x faster)
+            # Fast-path integer slicing for standard YYYY.MM.DD HH:MM:SS timestamps
             if (len(time_str) >= 19 and time_str[4] == "." and time_str[7] == "."
                     and time_str[10] == " " and time_str[13] == ":" and time_str[16] == ":"):
                 year = int(time_str[:4])
@@ -229,8 +230,6 @@ class CombatLogParser:
             utc_ts = float(calendar.timegm(st))
             now = time.time()
             loc_ts = float(time.mktime(st))
-            # EVE Online gamelogs record timestamps in UTC (EVE Time).
-            # If the timestamp was generated locally in tests/tools (matches local time closely):
             if abs(now - loc_ts) <= 300 and abs(now - utc_ts) > abs(now - loc_ts):
                 return loc_ts
             return utc_ts

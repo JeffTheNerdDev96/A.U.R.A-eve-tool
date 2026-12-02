@@ -96,7 +96,7 @@ class LocationTracker:
             if sid and abs(sid) >= 30000000:
                 return self.apply(None, abs(sid))
 
-        # Only trust 'Jumping from X to Y' from system/gamelog lines, never arbitrary player chat (COR-03).
+        # Only parse jump/local/connecting messages from system or gamelog lines, never player chat.
         is_system_line = (
             "eve system >" in clean.lower()
             or "(none)" in clean.lower()

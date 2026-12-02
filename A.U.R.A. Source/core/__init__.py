@@ -61,6 +61,7 @@ __all__ = [
 
 
 def __getattr__(name: str):
+    # Lazy-load EventBus to avoid importing PyQt6 during headless core imports.
     if name in ("get_event_bus", "EventBus"):
         from .event_bus import get_event_bus, EventBus
         globals()["get_event_bus"] = get_event_bus

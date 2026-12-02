@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-In-game-style fitting window: slot paperdoll, HP / CPU / powergrid bars, per-module load.
+In-game-style fitting window backed by offline CCP SDE Dogma simulation (slots, charges, resources, EHP/resists, DPS, tank, capacitor, and mobility).
 """
 from __future__ import annotations
 

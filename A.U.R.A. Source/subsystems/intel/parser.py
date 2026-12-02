@@ -197,7 +197,7 @@ class IntelParser:
                 speaker = clean_line[:gt_pos].strip()
                 msg = clean_line[gt_pos + 1:].strip()
 
-        # Exclude EVE System session notifications from generating hostile reports (BUG-PARSER-07)
+        # Ignore EVE System session notifications.
         spk_lower = speaker.strip().lower()
         if spk_lower in ("eve system", "system") or spk_lower.startswith("eve system") or clean_lower.startswith("eve system"):
             return None
@@ -208,7 +208,7 @@ class IntelParser:
 
         engine = cls._get_engine()
         found_system: Optional[str] = None
-        # Test multi-token combinations against resolve_system_name (BUG-PARSER-08)
+        # Match longest multi-word system names first (up to 5 tokens).
         max_n = min(len(words), 5)
         for n in range(max_n, 0, -1):
             for i in range(len(words) - n + 1):
@@ -282,7 +282,7 @@ class IntelParser:
             )
         )
 
-        # Explicit hostile indicators (ships, explicit pilot counts, cyno, bubble) override 'clear' (COR-02)
+        # Explicit hostile indicators (ships, explicit pilot counts, cyno, bubble) override 'clear'.
         has_hostile_signal = bool(
             has_capital or has_battleship or has_medium_hull or has_frigate
             or has_cyno or has_bubble or has_explicit_count or ships

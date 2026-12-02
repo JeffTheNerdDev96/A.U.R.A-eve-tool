@@ -134,8 +134,7 @@ def _load_exact_ship_profiles() -> Dict[str, Dict[str, Any]]:
         prof = store.get_ship_base_profile(ship_type.name)
         if not prof:
             continue
-        # Exclude Capsules / Shuttles with zero engineering output from fitting profiles if needed,
-        # while keeping all real fittable ships (including Freighters & T3Cs).
+        # Exclude non-fittable hulls (no mass, or zero CPU/PG and no subsystem slots) while keeping T3Cs.
         if prof["mass"] <= 0:
             continue
         if prof["cpu"] <= 0 and prof["powergrid"] <= 0 and prof["subsystem_slots"] <= 0:

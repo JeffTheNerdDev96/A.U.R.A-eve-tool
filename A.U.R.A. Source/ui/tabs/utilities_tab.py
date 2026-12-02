@@ -27,7 +27,7 @@ Houses 6 comprehensive offline utility suites:
 3. Survey Scanner & Mining Ledger (laser cycle planner, live extraction rates)
 4. Killmail Importer & EFT Exporter (kill analysis and fit conversion)
 5. Planetary Industry Schematics (P0-P4 production chains, POCO export tax)
-6. Item & LP Reference Directory
+6. Item & Price Index (offline mineral and baseline market prices)
 """
 from __future__ import annotations
 
@@ -69,6 +69,7 @@ class UtilitiesTabWidget(QWidget):
             f"QTabBar::tab:selected {{ background:{BG_PANEL}; color:{TEXT_PRIMARY}; font-weight:bold; border:1px solid {BORDER_MUTED}; border-bottom:none; }}"
         )
         self._init_ui()
+        # Compatibility aliases for external callers/tests.
         self.cargo_input = self.val_input
         self.cargo_summary_lbl = self.val_summary_lbl
         self.reproc_table = self.rep_table

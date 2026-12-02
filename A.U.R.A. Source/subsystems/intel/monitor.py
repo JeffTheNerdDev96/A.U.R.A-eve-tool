@@ -166,7 +166,7 @@ _RE_LOCAL_FILENAME = re.compile(r"^local(?:_\d{8}(?:_\d{4,6})?(?:_\d+)?)?\.txt$"
 
 
 def _trim_incomplete_utf8(raw: bytes) -> bytes:
-    """Trim 1-3 trailing bytes of an incomplete multi-byte UTF-8 sequence (COR-06)."""
+    """Trim 1-3 trailing bytes of an incomplete multi-byte UTF-8 sequence."""
     if not raw:
         return raw
     n = len(raw)
@@ -238,7 +238,7 @@ class LiveChatMonitor(QThread):
         self._need_bootstrap = True
         self._last_active_channels: List[str] = []
         self._partial_buffers: Dict[str, str] = {}
-        self._line_buffers: Dict[str, str] = self._partial_buffers
+        self._line_buffers: Dict[str, str] = self._partial_buffers  # Backwards-compatible alias for _partial_buffers.
         self._file_encodings: Dict[str, str] = {}
         self._state_lock = threading.RLock()
 
@@ -395,7 +395,7 @@ class LiveChatMonitor(QThread):
                 self.log_dir, 20,
                 predicate=lambda p: self._matches_intel_filter(p)
             )
-            # Prevent local chat monitoring starvation (BUG-PARSER-04): filter local files before slicing
+            # Filter Local logs before slicing so busy intel channels cannot crowd them out.
             local_files = self._list_recent(
                 self.log_dir, 8,
                 predicate=lambda p: _is_local_file(p)
@@ -654,7 +654,7 @@ class LiveChatMonitor(QThread):
                         self.file_positions[path] = last_pos
 
                     read_len = min(current_size - last_pos, int(getattr(config, "max_log_read_bytes", 512 * 1024)))
-                    # For UTF-16 encodings, enforce 2-byte alignment to prevent byte-shift stream desync (BUG-PARSER-02)
+                    # Keep UTF-16 reads 2-byte aligned to avoid mid-code-unit stream desync.
                     if "utf-16" in enc.lower() and (read_len % 2) != 0:
                         read_len -= 1
 
@@ -665,7 +665,7 @@ class LiveChatMonitor(QThread):
                         fp.seek(last_pos)
                         new_bytes = fp.read(read_len)
 
-                    # Ensure byte alignment if partial read ended on odd UTF-16 or split UTF-8 boundary (COR-06)
+                    # Keep partial reads aligned on UTF-16 code-unit and UTF-8 character boundaries.
                     if "utf-16" in enc.lower() and (len(new_bytes) % 2) != 0:
                         new_bytes = new_bytes[:-1]
                     elif enc.lower().startswith("utf-8"):

@@ -27,7 +27,7 @@ Adaptive Underworld Recon Array (Angel Cartel Cybernetics Division).
 Integrated tactical tools:
 - Live EVE Online chat log tailer & Live Intel Radar stream
 - D-Scan fleet analyzer (fleet breakdown and threat ranking)
-- Fitting Lab & Optimizer (EFT parsing and role-based AI fitting review)
+- Fitting Lab & Optimizer (EFT parsing, offline CCP SDE Dogma simulation, and AI fitting review)
 - Multiformat screenshot & document ingestion
 - Dual Intel & AMD NPU hardware acceleration telemetry
 - Automated real-time threat response matrix
@@ -675,7 +675,7 @@ class MainWindow(QMainWindow):
         self._shutdown_done = False
         
         self.last_auto_response_time = 0
-        self.auto_response_cooldown = 10  # Seconds between automated AURA voice alerts
+        self.auto_response_cooldown = 10  # Minimum seconds between automated threat responses
         
         # Full name preserved in window title bar
         self.setWindowTitle(config.display_title)
@@ -768,7 +768,7 @@ class MainWindow(QMainWindow):
 
         main_layout.addWidget(chrome)
 
-        # Legacy label refs for any code that still touches them (hidden)
+        # Hidden compatibility stubs (replaced by address_bar)
         self.piloted_ship_lbl = QLabel()
         self.piloted_ship_lbl.hide()
         self.location_lbl = QLabel()
@@ -1725,7 +1725,7 @@ class MainWindow(QMainWindow):
         self._reapply_feed_filters()
 
     def _on_custom_filter_text_changed(self, text: str):
-        # Debounce custom channel filtering by 250ms on rapid typing (OPT-PERF-03)
+        # Debounce custom channel filtering by 250ms on rapid typing
         self._custom_channel_debounce_timer.start(250)
 
     def _on_debounced_custom_filter_text_changed(self):
@@ -2242,7 +2242,7 @@ class MainWindow(QMainWindow):
             self._refresh_attachment_chips()
 
     def _calculate_context_tokens(self) -> int:
-        """Fast token estimate using byte-length heuristic (avoids .split() allocations on UI thread)."""
+        """Fast token estimate using character-length heuristic (avoids .split() allocations on UI thread)."""
         total_chars = sum(len(msg.get("content", "")) for msg in self.chat_history)
         return total_chars // 4  # ~4 chars per token for English text
 

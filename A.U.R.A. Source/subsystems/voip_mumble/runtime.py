@@ -22,7 +22,7 @@
 """
 A.U.R.A. VOIP (Mumble) Native Runtime Helper.
 Registers the provisioned Opus codec DLL directory before pymumble import.
-Importing this module has no side effects beyond PATH / DLL registration.
+Sets PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python on import for legacy pymumble protobuf stubs.
 """
 
 from __future__ import annotations

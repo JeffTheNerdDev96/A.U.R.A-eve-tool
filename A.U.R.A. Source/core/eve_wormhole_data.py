@@ -59,7 +59,7 @@ WORMHOLE_TYPES: Dict[str, Dict[str, Any]] = {
 }
 
 # Environmental Weather Phenomena and Class 1 to Class 6 Stat Multipliers
-# Stored as percentage modifiers where positive is a bonus and negative is a penalty.
+# Stored as fractional stat deltas (e.g. 0.14 = +14%, -0.14 = -14%).
 WEATHER_PHENOMENA: Dict[str, Dict[str, Any]] = {
     "Wolf-Rayet": {
         "description": "Dense Wolf-Rayet star causing massive armor crystallization and weapon field expansion.",

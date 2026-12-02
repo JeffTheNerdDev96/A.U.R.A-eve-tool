@@ -20,8 +20,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-EVE Online Fitting Parser & Tactical Optimization Assistant (EFT / In-Game Format).
-Parses ship fits, identifies tank/tackle/propulsion configurations, and offers task-specific guidance.
+EVE Online EFT Fitting Parser.
+Parses EFT fit blocks into slot layouts and summarizes tank, propulsion, weaponry, tackle, and capacitor modules.
 """
 import re
 from typing import Dict, List, Any, Optional
@@ -156,7 +156,7 @@ class FittingParser:
         cap_mods = []
         weapons = []
 
-        # Analyze Highs (Single-Pass String Checks)
+        # Analyze Highs
         for m in high_slots:
             ml = m.lower()
             if "autocannon" in ml or "artillery" in ml or "blaster" in ml or "railgun" in ml or "laser" in ml or "beam" in ml or "pulse" in ml or "missile" in ml or "rocket" in ml or "torpedo" in ml:

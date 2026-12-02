@@ -74,8 +74,8 @@ _RE_LOCATION = re.compile(
 _RE_PAP = re.compile(r"(?:PAP(?:\s*TYPE)?|FATIGUE|LINK)\s*:\s*(https?://[^\s]+|[A-Za-z0-9\- ]+)", re.IGNORECASE)
 _RE_MUMBLE = re.compile(r"(?:COMMS?|MUMBLE|TS3?|VOICE)\s*:\s*([^\n\r]+)", re.IGNORECASE)
 
-# Bound stream parsing so a hostile or broken server cannot grow RAM / pin CPU.
 _WORKER_JOIN_SEC = XMPP_JOIN_MS / 1000.0
+# Bound stream parsing so a hostile or broken server cannot grow RAM / pin CPU.
 _MAX_RECV_BUFFER = 1 * 1024 * 1024
 _MAX_HANDSHAKE_BUFFER = 256 * 1024
 _MAX_STANZA_CHARS = 256 * 1024
@@ -152,7 +152,7 @@ def parse_broadcast_ping(raw_body: str) -> XMPPBroadcastPing | None:
         for tok in tokens:
             cleaned = tok.strip()
             if cleaned and len(cleaned) >= 3:
-                # Validate hull name against SDE database
+                # Normalize to canonical ship name if found in SDE.
                 ship_data = lookup_ship(cleaned)
                 if isinstance(ship_data, dict):
                     doctrine_ships.append(ship_data.get("name") or ship_data.get("canonical_name") or cleaned)
@@ -287,7 +287,7 @@ class XMPPProtocolAdapter:
         except queue.Full:
             pass
 
-        # Unblock recv() immediately so disconnect does not stall the UI thread (CNC-04).
+        # Unblock recv() immediately so disconnect does not stall the UI thread.
         self._close_socket()
         worker = self._worker_thread
         on_worker = worker is not None and threading.current_thread() is worker
@@ -410,7 +410,7 @@ class XMPPProtocolAdapter:
         """
         Creates a hardened SSLContext enforcing modern TLS 1.2+ encryption.
         Explicitly disallows deprecated legacy protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1)
-        and weak ciphers to prevent downgrade attacks and satisfy CodeQL security rules.
+        and weak ciphers to prevent downgrade attacks.
         """
         ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -470,7 +470,7 @@ class XMPPProtocolAdapter:
             is_direct_tls = cfg.direct_tls if cfg.direct_tls is not None else (port == 5223)
 
             try:
-                # 1. Establish TCP socket connection (IPv4 + IPv6 via getaddrinfo, PLT-02)
+                # 1. Establish TCP socket connection (IPv4/IPv6 via getaddrinfo)
                 raw_sock = socket.create_connection((host, port), timeout=10.0)
                 self._socket = raw_sock
                 raw_sock.settimeout(10.0)
@@ -689,7 +689,7 @@ class XMPPProtocolAdapter:
                 stanza_text = first_tag
                 buffer = buffer[gt + 1 :]
             else:
-                # Depth-counted scan so nested <message>/<iq>/<presence> (e.g. XEP-0280 Carbons) stay intact (COR-05)
+                # Depth-counted scan so nested <message>/<iq>/<presence> (e.g. XEP-0280 Carbons) stay intact.
                 tag_re = re.compile(rf"<(/?){re.escape(tag_name)}(?=[\s>/])[^>]*>", re.IGNORECASE)
                 depth = 1
                 end = -1
@@ -718,7 +718,7 @@ class XMPPProtocolAdapter:
 
     def _dispatch_stanza(self, stanza_text: str, sock: socket.socket | ssl.SSLSocket) -> None:
         """Parses a single validated XML stanza and fires relevant callbacks."""
-        # Reject DTD / entity declarations before ElementTree parsing (SEC-07)
+        # Reject DTD / entity declarations before ElementTree parsing.
         upper_stanza = stanza_text.upper()
         if "<!DOCTYPE" in upper_stanza or "<!ENTITY" in upper_stanza:
             log_soft_failure("XMPPProtocolAdapter._dispatch_stanza.dtd_rejected", ValueError("Rejected XML stanza containing DTD/ENTITY declaration"))

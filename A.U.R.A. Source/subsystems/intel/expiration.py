@@ -67,7 +67,7 @@ class StaleIntelManager:
             status.threat_level = "CLEAR"
             status.hostile_count = 0
         else:
-            # Prune expired reports and bound active_reports per system (PRF-01)
+            # Prune expired reports and cap per-system history.
             status.active_reports = [
                 r for r in status.active_reports
                 if (now - r.created_at) < self.expiration_seconds

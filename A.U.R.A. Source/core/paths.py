@@ -131,7 +131,7 @@ def get_logs_dir() -> str:
     """Returns the logs directory path and ensures it exists.
 
     Defaults to per-user writable data dir (%LOCALAPPDATA%\\aura\\logs on Windows,
-    ~/.local/share/aura/logs on POSIX) so Program Files / read-only installs never fail (PLT-01).
+    ~/.local/share/aura/logs on POSIX) so Program Files / read-only installs never fail.
     Set AURA_PORTABLE=1 or AURA_LOG_DIR to override.
     """
     override = _env_override("AURA_LOG_DIR")

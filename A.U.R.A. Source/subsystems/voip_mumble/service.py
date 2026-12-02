@@ -20,7 +20,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-A.U.R.A. VOIP (Mumble) Subsystem Service Layer, part 1.
+A.U.R.A. VOIP (Mumble) Subsystem Service Layer.
 Connection lifecycle, topology snapshots, text history, EventBus publishing.
 """
 

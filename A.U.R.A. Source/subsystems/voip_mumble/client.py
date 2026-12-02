@@ -19,7 +19,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
-"""A.U.R.A. VOIP (Mumble) Protocol Adapter, part 1: helpers + TLS compat."""
+"""A.U.R.A. VOIP (Mumble) Protocol Adapter and TLS compatibility wrapper."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def build_mumble_ssl_context(
     """Creates a hardened SSLContext enforcing modern TLS 1.2+ encryption.
 
     Explicitly disallows deprecated legacy protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1)
-    and weak ciphers to prevent downgrade attacks and satisfy CodeQL security rules.
+    and weak ciphers to prevent downgrade attacks.
     """
     ctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -119,7 +119,7 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 std_sock = socket.socket(server_info[0][0], socket.SOCK_STREAM)
                 std_sock.settimeout(10)
             except socket.error:
-                self.connected = 3
+                self.connected = 3  # PYMUMBLE_CONN_STATE_FAILED
                 return self.connected
 
             context = build_mumble_ssl_context(
@@ -127,6 +127,7 @@ def _bind_compat_mumble(base_cls: type) -> type:
                 certfile=getattr(self, "certfile", None),
                 keyfile=getattr(self, "keyfile", None),
             )
+            # Re-assert TLS version/options locally so static analysis sees them at wrap_socket().
             context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.options |= (
                 ssl.OP_NO_SSLv2
@@ -157,7 +158,7 @@ def _bind_compat_mumble(base_cls: type) -> type:
                     std_sock.close()
                 except OSError:
                     pass
-                self.connected = 3
+                self.connected = 3  # PYMUMBLE_CONN_STATE_FAILED
                 return self.connected
 
             self.connected = 1  # PYMUMBLE_CONN_STATE_AUTHENTICATING
@@ -345,7 +346,7 @@ class MumbleProtocolAdapter:
             if not locked:
                 return True
             reject = str(getattr(client, "_aura_reject_reason", "") or "")
-            if reject or getattr(client, "connected", 0) == 3:
+            if reject or getattr(client, "connected", 0) == 3:  # PYMUMBLE_CONN_STATE_FAILED
                 return False
             time.sleep(0.1)
         return False
@@ -374,7 +375,7 @@ class MumbleProtocolAdapter:
         """Keeps the worker alive; drains per-user queues into the PCM deque."""
         while self._is_running and not self._stop_event.is_set():
             try:
-                if getattr(client, "connected", 0) not in (2,):
+                if getattr(client, "connected", 0) not in (2,):  # PYMUMBLE_CONN_STATE_CONNECTED
                     break
                 try:
                     users = list(client.users.values())

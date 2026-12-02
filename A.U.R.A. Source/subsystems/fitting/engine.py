@@ -25,7 +25,7 @@ Key mechanics implemented:
     sources, with separate positive/negative chains and Damage Control / RAH
     exemptions.
   - Exact closed-form event-driven capacitor simulation.
-  - Exact turret, missile, entropic disintegrator, and drone DPS/Volley/Range.
+  - Turret, missile, and drone DPS, volley, and range calculations.
   - Exact shield/armor/hull EHP, passive shield regen, and active rep EHP/s.
   - Exact sub-warp mobility (mass, agility, align time, cold/AB/MWD speed,
     MWD signature bloom, warp speed) and targeting telemetry.
@@ -1054,7 +1054,7 @@ class DogmaFitEngine:
         drone_bay_max = ship.get_attr(ATTR_DRONE_CAPACITY)
         max_active_drones = int(min(5, max(0, round(self.character.get_attr(353)))))
         if max_active_drones == 0:
-            max_active_drones = 5  # Fallback only if Drones skill is 0
+            max_active_drones = 5  # Default to 5 active drones when character maxActiveDrones (attr 353) is 0
         drone_bw_used = 0.0
         drone_bay_used = 0.0
         active_drone_count = 0
@@ -1145,7 +1145,7 @@ class DogmaFitEngine:
             "hull_name": self.ship_type.name,
             "type_id": self.ship_type.type_id,
             "ship_class": self.store.get_group_name(self.ship_type.group_id),
-            # Slots (dynamic for T3Cs!)
+            # Slots (includes T3C subsystem slot modifiers)
             "high_slots": int(round(ship.get_attr(ATTR_HI_SLOTS))),
             "mid_slots": int(round(ship.get_attr(ATTR_MED_SLOTS))),
             "low_slots": int(round(ship.get_attr(ATTR_LOW_SLOTS))),

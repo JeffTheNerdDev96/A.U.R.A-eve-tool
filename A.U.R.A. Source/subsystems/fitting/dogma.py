@@ -20,13 +20,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 # ==============================================================================
 """
-Dogma Mathematical Engine for A.U.R.A. (Adaptive Underworld Recon Array).
-Provides high-fidelity mathematical calculations for EVE Online Dogma mechanics:
-- Stacking penalties
-- Shield, Armor, and Hull resistances & EHP
-- Capacitor recharge dynamics, stability, equilibrium, and discharge simulation
-- Sub-warp mobility, align time, max speed, and warp mechanics
-- CPU and Powergrid resources and engineering upgrades
+Standalone EVE Online Dogma math helpers and post-fit modifiers for A.U.R.A.
+(The primary CCP SDE Dogma simulation engine lives in subsystems/fitting/engine.py.)
+
+Provides standalone calculations for:
+- Stacking penalties, resistances & EHP, capacitor, mobility, resources, and drone DPS
+- Post-fit pirate implant sets, combat boosters, and J-Space wormhole weather effects
 """
 from __future__ import annotations
 
@@ -574,7 +573,7 @@ def calculate_resources(
     }
 
 
-# --- v0.7.0 Tactical Dogma Enhancements: Drones, Implants, Boosters & J-Space Weather ---
+# --- Drones, Pirate Implant Sets, Combat Boosters & J-Space Weather ---
 
 PIRATE_IMPLANT_SETS: Dict[str, Dict[str, float]] = {
     "High-Grade Snake": {"max_velocity": 1.247, "agility": 0.84},
@@ -741,7 +740,7 @@ def apply_wormhole_weather(base_stats: Dict[str, Any], weather_name: str, wh_cla
             out["mobility"] = mob
 
     if hp_changed:
-        # Recompute aggregate EHP when layer HP/EHP was scaled by weather (COR-07)
+        # Recompute aggregate EHP when layer HP/EHP was scaled by weather
         if all(isinstance(out.get(k), (int, float)) for k in ("shield_ehp", "armor_ehp")):
             hull_ehp = float(out.get("hull_ehp", 0.0) or 0.0)
             new_total = round(float(out["shield_ehp"]) + float(out["armor_ehp"]) + hull_ehp, 2)

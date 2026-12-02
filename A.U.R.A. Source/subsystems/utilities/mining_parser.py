@@ -110,7 +110,7 @@ class SurveyScannerParser:
 
             return SurveyScannerRock(ore_name, units, volume_m3, dist_km)
 
-        # Regex fallback for space/comma separated lines
+        # Fallback for whitespace-separated lines (non-tab clipboard formats).
         m_regex = re.search(r"([A-Za-z\s]+)\s+([\d,\s\u00a0\u202f]+)\s*(?:units)?\s+([\d,.\s\u00a0\u202f]+)\s*m3", clean, re.IGNORECASE)
         if m_regex:
             ore_name = m_regex.group(1).strip()

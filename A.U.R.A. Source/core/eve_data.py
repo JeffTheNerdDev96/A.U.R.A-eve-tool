@@ -22,7 +22,7 @@
 """
 EVE Online Tactical Database, Comprehensive Combat Matrix & Domain Grounding Engine.
 Customized for A.U.R.A. (Adaptive Underworld Recon Array) Core.
-Contains encyclopedic vessel dossiers (350+ hulls), module matrix (250+ modules),
+Contains tactical vessel dossiers and CCP SDE-backed ship (428+ hulls) and module (4,065+ modules) databases,
 subsystems, weapon tracking mathematics, capacitor warfare, and tactical grounding.
 Covers all standard empire, navy, pirate, faction, industrial, capital, and T3 vessels.
 Ship and module facts are compiled from publicly documented EVE Online game data
@@ -8121,7 +8121,7 @@ def lookup_module(name: str) -> Optional[Dict[str, Any]]:
 
 
 def validate_fit_module_compatibility(hull_name: str, fit_dict: Dict[str, Any]) -> List[str]:
-    """Validates module sizing, hull weapon affinity, and tank exclusivity rules."""
+    """Check for dual-tanking (fitting both shield and armor tank modules)."""
     warnings: List[str] = []
     ship_info = lookup_ship(hull_name)
     if not ship_info:
