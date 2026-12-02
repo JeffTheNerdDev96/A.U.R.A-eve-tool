@@ -41,7 +41,8 @@ from .paths import (
 from .version import (
     VERSION, __version__, APP_VERSION, PUBLISHER, LICENSE,
     COMPANY_URL, PRODUCT_NAME, INSTALL_DIR_NAME, INSTALLER_EXE_NAME,
-    APP_EXE_NAME, MODEL_FOLDER, MODEL_FILE, MODEL_DOWNLOAD_URL
+    APP_EXE_NAME, MODEL_FOLDER, MODEL_FILE, MODEL_DOWNLOAD_REVISION,
+    MODEL_DOWNLOAD_URL, MODEL_SHA256
 )
 
 __all__ = [
@@ -56,7 +57,8 @@ __all__ = [
     "get_assets_dir", "get_app_icon_path", "get_checksum_path", "get_bootstrap_dir", "find_model_path",
     "VERSION", "__version__", "APP_VERSION", "PUBLISHER", "LICENSE",
     "COMPANY_URL", "PRODUCT_NAME", "INSTALL_DIR_NAME", "INSTALLER_EXE_NAME",
-    "APP_EXE_NAME", "MODEL_FOLDER", "MODEL_FILE", "MODEL_DOWNLOAD_URL",
+    "APP_EXE_NAME", "MODEL_FOLDER", "MODEL_FILE", "MODEL_DOWNLOAD_REVISION",
+    "MODEL_DOWNLOAD_URL", "MODEL_SHA256",
 ]
 
 

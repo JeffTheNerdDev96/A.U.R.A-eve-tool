@@ -31,8 +31,10 @@ INSTALLER_EXE_NAME = f"AURA_Setup_{VERSION}.exe"
 APP_EXE_NAME = f"A.U.R.A.-{VERSION}.exe"
 MODEL_FOLDER = "phi-4-mini"
 MODEL_FILE = "model_q4.gguf"
+MODEL_DOWNLOAD_REVISION = "78eb92a46fc37e6b524df991ed9aca9bc6aa7b80"
 MODEL_DOWNLOAD_URL = (
-    "https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/main/"
+    f"https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/{MODEL_DOWNLOAD_REVISION}/"
     "Phi-4-mini-instruct-Q4_K_M.gguf"
 )
+MODEL_SHA256 = "88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a"
 

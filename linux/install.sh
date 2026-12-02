@@ -47,6 +47,9 @@ VENV_DIR="${SOURCE_DIR}/.venv"
 AURA_VERSION="$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "${SOURCE_DIR}/core/version.py" 2>/dev/null | head -n 1 || true)"
 AURA_VERSION="${AURA_VERSION:-v1.0-beta}"
 LLAMA_MIN_VER="0.3.36"
+UV_VERSION="0.13.12"
+UV_INSTALLER_URL="https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-installer.sh"
+UV_INSTALLER_SHA256="7652f135d4710dcc40f4b243598d94a72b4f13bad3115ce560d66240fb6681a5"
 
 BACKEND=""
 MODEL_CHOICE="prompt"
@@ -398,15 +401,27 @@ if [ ! -x "${VENV_DIR}/bin/python" ]; then
                         ;;
                 esac
             fi
-            echo "[+] Downloading uv installer script (TLS >= 1.2)..."
+            if ! command -v sha256sum >/dev/null 2>&1; then
+                echo "[X] 'sha256sum' is required to verify the uv installer before execution." >&2
+                echo "    Install coreutils or install Python 3.12 / 'uv' via your distro package manager." >&2
+                exit 1
+            fi
+            echo "[+] Downloading pinned uv ${UV_VERSION} installer script (TLS >= 1.2)..."
             UV_TMP="$(mktemp)"
             trap 'rm -f "${UV_TMP}"' EXIT
-            curl --proto '=https' --tlsv1.2 -LsSf -o "${UV_TMP}" https://astral.sh/uv/install.sh
+            curl --proto '=https' --tlsv1.2 -LsSf -o "${UV_TMP}" "${UV_INSTALLER_URL}"
             if [ ! -s "${UV_TMP}" ] || ! head -n 1 "${UV_TMP}" | grep -q '^#!'; then
-                echo "[X] Downloaded uv installer failed integrity check (empty or invalid script header)." >&2
+                echo "[X] Downloaded uv installer failed header check (empty or invalid script header)." >&2
                 rm -f "${UV_TMP}"
                 exit 1
             fi
+            UV_ACTUAL_SHA="$(sha256sum "${UV_TMP}" | awk '{print tolower($1)}')"
+            if [ "${UV_ACTUAL_SHA}" != "${UV_INSTALLER_SHA256}" ]; then
+                echo "[X] uv installer SHA-256 mismatch! Expected ${UV_INSTALLER_SHA256}, got ${UV_ACTUAL_SHA}." >&2
+                rm -f "${UV_TMP}"
+                exit 1
+            fi
+            echo "[+] Verified uv ${UV_VERSION} installer SHA-256."
             sh "${UV_TMP}"
             rm -f "${UV_TMP}"
             trap - EXIT
@@ -532,6 +547,8 @@ echo ""
 echo "[5/6] Microsoft Phi-4 Mini Local Copilot Model Check..."
 
 MODEL_URL="$(AURA_SOURCE_DIR="${SOURCE_DIR}" "${VENV_PY}" -c "import os, sys; sys.path.insert(0, os.environ['AURA_SOURCE_DIR']); from core.version import MODEL_DOWNLOAD_URL; print(MODEL_DOWNLOAD_URL)")"
+DEFAULT_MODEL_SHA256="$(AURA_SOURCE_DIR="${SOURCE_DIR}" "${VENV_PY}" -c "import os, sys; sys.path.insert(0, os.environ['AURA_SOURCE_DIR']); from core.version import MODEL_SHA256; print(MODEL_SHA256)")"
+EXPECTED_MODEL_SHA256="$(printf '%s' "${AURA_MODEL_SHA256:-${DEFAULT_MODEL_SHA256}}" | tr '[:upper:]' '[:lower:]')"
 XDG_DATA="${XDG_DATA_HOME:-${HOME}/.local/share}"
 MODEL_DEST_DIR="${XDG_DATA}/aura/models/phi-4-mini"
 MODEL_DEST_FILE="${MODEL_DEST_DIR}/model_q4.gguf"
@@ -565,14 +582,22 @@ else
             rm -f "${MODEL_DEST_FILE}.part"
             exit 1
         fi
-        if [ -n "${AURA_MODEL_SHA256:-}" ]; then
-            echo "[+] Verifying SHA-256 digest against AURA_MODEL_SHA256..."
-            ACTUAL_SHA="$(sha256sum "${MODEL_DEST_FILE}.part" | awk '{print $1}')"
-            if [ "${ACTUAL_SHA}" != "${AURA_MODEL_SHA256}" ]; then
-                echo "[X] Model SHA-256 mismatch! Expected ${AURA_MODEL_SHA256}, got ${ACTUAL_SHA}." >&2
-                rm -f "${MODEL_DEST_FILE}.part"
-                exit 1
-            fi
+        if [ -z "${EXPECTED_MODEL_SHA256}" ]; then
+            echo "[X] Expected model SHA-256 digest is missing. Refusing unverified model installation." >&2
+            rm -f "${MODEL_DEST_FILE}.part"
+            exit 1
+        fi
+        if ! command -v sha256sum >/dev/null 2>&1; then
+            echo "[X] 'sha256sum' is required to verify the downloaded GGUF model digest." >&2
+            rm -f "${MODEL_DEST_FILE}.part"
+            exit 1
+        fi
+        echo "[+] Verifying SHA-256 digest of downloaded GGUF model..."
+        ACTUAL_SHA="$(sha256sum "${MODEL_DEST_FILE}.part" | awk '{print tolower($1)}')"
+        if [ "${ACTUAL_SHA}" != "${EXPECTED_MODEL_SHA256}" ]; then
+            echo "[X] Model SHA-256 mismatch! Expected ${EXPECTED_MODEL_SHA256}, got ${ACTUAL_SHA}." >&2
+            rm -f "${MODEL_DEST_FILE}.part"
+            exit 1
         fi
         mv "${MODEL_DEST_FILE}.part" "${MODEL_DEST_FILE}"
         echo "[+] Model downloaded and verified successfully."
