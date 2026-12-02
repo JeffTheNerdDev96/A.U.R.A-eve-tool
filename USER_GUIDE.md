@@ -140,14 +140,15 @@ Dedicated tactical management tab for Anoikis J-space exploration, chain mapping
 
 ![Fitting Lab](docs/assets/fitting-tool-v0.5.0-alpha.1.png "Visual In-Game Fitting Lab & Dogma Attribute Engine")
 
-Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by an exact EVE Online Dogma mathematical engine (`subsystems/fitting/dogma.py`) and a canonical database of over 600 T1, T2, Meta, Deadspace, Faction, EDENCOM Vorton, Breacher Pod, and Fractured Skies Synchronizer Rig modules alongside 339 exact ship hulls.
+Full-featured in-game style fitting client and tactical combat doctrine evaluator (`subsystems/fitting`). Powered by a Pyfa-grade EVE Online Dogma calculation engine (`subsystems/fitting/engine.py`) backed directly by the official CCP Static Data Export (`data/eve_dogma.sqlite`) covering all 428+ published ship hulls, 4,065+ modules/rigs/subsystems, 1,017+ charges/ammunition/scripts, 154 drones, 1,308 implants/boosters, and 513 skills.
 
 ### Dogma Engine & Calculation Accuracy
 
-- **True Stacking Penalties**: Implements canonical EVE stacking penalty curves \(S(n) = \exp(-(n-1)^2 / 7.1289)\) for modules affecting resistances, damage, tracking, agility, velocity, and capacitor recharge.
-- **Unpenalized Exemptions**: Modules exempt from stacking penalties (`Damage Control II`, `Assault Damage Control II`, `Reactive Armor Hardener`, `Co-Processor II`) apply their full theoretical multipliers directly.
-- **True Effective Hit Points (EHP)**: Calculates exact Omni EHP and lowest-resistance hole EHP across Shield, Armor, and Structure layers with multi-layered damage resonance analysis.
-- **Engineering Multipliers & Role Bonuses**: Dynamically scales CPU and Powergrid outputs based on Co-Processors, Reactor Control Units, Ancillary Current Routers, and MAPCs. Automatically applies hull role bonuses (such as Attack Battlecruiser 95% PG / 50% CPU large weapon reductions).
+- **Full CCP SDE Modifier Graph**: Evaluates exact EVE Dogma effects (`ItemModifier`, `LocationModifier`, `LocationGroupModifier`, `LocationRequiredSkillModifier`, `OwnerRequiredSkillModifier`, and module↔charge `otherID` links) in canonical EVE operator precedence (`PreAssign` → `PreMul` → `PreDiv` → `ModAdd` → `ModSub` → `PostMul` → `PostDiv` → `PostPercent` → `PostAssign`).
+- **True Stacking Penalties**: Implements canonical EVE stacking penalty curves \(S(n) = \exp(-(n-1)^2 / 7.1289)\) with separate positive/negative chains, applied strictly to non-stackable attributes (`stackable == 0`) from module/rig/charge/subsystem sources, with exact unpenalized exemptions for skills, ship bonuses, implants, `Damage Control`, `Assault Damage Control`, and `Reactive Armor Hardener`.
+- **Skill Profiles**: Supports **All V** (Pyfa default), **All IV**, and **All 0** character skill profiles across all 513 EVE skills.
+- **Offense, Tank & EHP**: Computes exact Turret, Missile, and Drone DPS & Volley (with loaded charges/ammo and ship/skill/damage-mod bonuses), Active Shield/Armor Repair and Passive Shield Regen (EHP/s), and Omni + Lowest-Resistance EHP across Shield, Armor, and Hull.
+- **Event-Driven Capacitor Simulation**: Uses closed-form EVE capacitor recharge dynamics between discrete module activation cycles (including Cap Booster injections) for exact stability, equilibrium percentage, and depletion countdowns.
 
 ### In-Game Style UI & Telemetry
 

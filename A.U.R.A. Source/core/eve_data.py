@@ -8000,12 +8000,17 @@ except ImportError:
 # Merge new ship dossiers (Akoman, Squall, Deluge, Torrent, Avalanche) into SHIP_DATABASE
 SHIP_DATABASE.update(NEW_SHIP_DOSSIERS)
 
-# Enrich SHIP_DATABASE with exact base Dogma profiles
+# Enrich SHIP_DATABASE with exact CCP SDE base Dogma profiles and register all published hulls
 for _s_name, _s_prof in EXACT_SHIP_PROFILES.items():
     if _s_name in SHIP_DATABASE:
+        _existing_class = SHIP_DATABASE[_s_name].get("class")
         SHIP_DATABASE[_s_name].update(_s_prof)
+        if _existing_class:
+            SHIP_DATABASE[_s_name]["class"] = _existing_class
+    else:
+        SHIP_DATABASE[_s_name] = dict(_s_prof)
 
-# Merge canonical modules into MODULE_DATABASE
+# Merge all 4,000+ canonical CCP SDE modules into MODULE_DATABASE
 MODULE_DATABASE.update(CANONICAL_MODULES)
 
 _FAST_SHIP_LOOKUP: Dict[str, Dict[str, Any]] = {}

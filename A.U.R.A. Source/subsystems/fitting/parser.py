@@ -76,6 +76,9 @@ class FittingParser:
         low_slots: List[str] = []
         mid_slots: List[str] = []
         high_slots: List[str] = []
+        low_slots_raw: List[str] = []
+        mid_slots_raw: List[str] = []
+        high_slots_raw: List[str] = []
         rig_slots: List[str] = []
         subsystems: List[str] = []
         cargo_items: List[str] = []
@@ -115,10 +118,13 @@ class FittingParser:
                 continue
 
             if block_idx == 0:
+                low_slots_raw = [l.strip() for l in blk]
                 low_slots = [FittingParser._clean_mod(l) for l in blk]
             elif block_idx == 1:
+                mid_slots_raw = [l.strip() for l in blk]
                 mid_slots = [FittingParser._clean_mod(l) for l in blk]
             elif block_idx == 2:
+                high_slots_raw = [l.strip() for l in blk]
                 high_slots = [FittingParser._clean_mod(l) for l in blk]
             elif block_idx == 3:
                 rig_slots = [FittingParser._clean_mod(l) for l in blk]
@@ -244,6 +250,7 @@ class FittingParser:
             drones, cargo_items,
             tank_types=tank_types, prop_type=prop_type, tackle_mods=tackle_mods,
             cap_mods=cap_mods, weapons=weapons, summary_lines=summary_lines,
+            high_slots_raw=high_slots_raw, mid_slots_raw=mid_slots_raw, low_slots_raw=low_slots_raw,
         )
 
     @staticmethod
@@ -252,6 +259,9 @@ class FittingParser:
         low_slots: List[str] = []
         mid_slots: List[str] = []
         high_slots: List[str] = []
+        low_slots_raw: List[str] = []
+        mid_slots_raw: List[str] = []
+        high_slots_raw: List[str] = []
         rig_slots: List[str] = []
         subsystems: List[str] = []
         cargo_items: List[str] = []
@@ -307,6 +317,9 @@ class FittingParser:
         cap_mods: Optional[List[str]] = None,
         weapons: Optional[List[str]] = None,
         summary_lines: Optional[List[str]] = None,
+        high_slots_raw: Optional[List[str]] = None,
+        mid_slots_raw: Optional[List[str]] = None,
+        low_slots_raw: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         tank_types = tank_types or []
         tackle_mods = tackle_mods or []
@@ -322,6 +335,9 @@ class FittingParser:
             "high_slots": high_slots,
             "mid_slots": mid_slots,
             "low_slots": low_slots,
+            "high_slots_raw": high_slots_raw if high_slots_raw is not None else list(high_slots),
+            "mid_slots_raw": mid_slots_raw if mid_slots_raw is not None else list(mid_slots),
+            "low_slots_raw": low_slots_raw if low_slots_raw is not None else list(low_slots),
             "rig_slots": rig_slots,
             "subsystems": subsystems,
             "drones": drones,

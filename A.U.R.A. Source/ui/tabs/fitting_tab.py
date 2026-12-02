@@ -33,10 +33,12 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QComboBox, QListWidget, QListWidgetItem, QTextEdit, QFrame, QGridLayout,
     QMessageBox, QFileDialog, QSplitter, QScrollArea, QSizePolicy, QProgressBar,
-    QApplication, QDialog, QDialogButtonBox,
+    QApplication, QDialog, QDialogButtonBox, QMenu,
 )
 
 from core.eve_data import SHIP_DATABASE, MODULE_DATABASE, lookup_ship, lookup_module
+from core.sde_store import get_sde_store
+from subsystems.fitting.engine import ModuleSpec, parse_module_and_charge
 from subsystems.fitting.parser import FittingParser
 from subsystems.fitting.service import FittingSubsystem
 from core.error_handler import AURAErrorCode, log_diagnostic_error
@@ -201,18 +203,23 @@ class HpBar(QWidget):
 
 
 class SlotButton(QPushButton):
-    """Square in-game-style module cell."""
+    """Square in-game-style module cell with charge and active/overheat/offline state support."""
 
     def __init__(self, kind: str, index: int, parent=None):
         super().__init__(parent)
         self.kind = kind
         self.index = index
         self.module_name: Optional[str] = None
+        self.charge_name: Optional[str] = None
+        self.module_state: Optional[str] = None  # None=auto, 'active', 'overheated', 'offline'
         self.setFixedSize(54, 54)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.set_empty()
 
     def set_empty(self):
         self.module_name = None
+        self.charge_name = None
+        self.module_state = None
         accent = SLOT_ACCENT.get(self.kind, "#6b7280")
         self.setText("")
         self.setToolTip(f"Empty {self.kind} slot — select a module and click")
@@ -222,19 +229,55 @@ class SlotButton(QPushButton):
             f"QPushButton:hover {{ background:#3a4046; border:2px solid {accent}; }}"
         )
 
-    def set_module(self, name: str):
-        self.module_name = name
-        load = module_load(name)
+    def eft_line(self) -> Optional[str]:
+        if not self.module_name:
+            return None
+        if self.charge_name:
+            return f"{self.module_name}, {self.charge_name}"
+        return self.module_name
+
+    def to_spec(self) -> Optional[ModuleSpec]:
+        if not self.module_name:
+            return None
+        return ModuleSpec(name=self.module_name, charge=self.charge_name, state=self.module_state)
+
+    def set_module(self, name: str, charge: Optional[str] = None, state: Optional[str] = None):
+        mod_name, parsed_chg = parse_module_and_charge(name)
+        self.module_name = mod_name
+        self.charge_name = charge if charge is not None else parsed_chg
+        self.module_state = state
+        self._refresh_visual()
+
+    def _refresh_visual(self):
+        if not self.module_name:
+            self.set_empty()
+            return
+        load = module_load(self.module_name)
         accent = SLOT_ACCENT.get(self.kind, "#9ca3af")
-        short = name if len(name) <= 11 else name[:10] + "…"
-        self.setText(short)
+        bg = "#3d4450"
+        if self.module_state == "overheated":
+            accent = "#ef4444"
+            bg = "#522a2a"
+        elif self.module_state == "offline":
+            accent = "#6b7280"
+            bg = "#25292e"
+        short = self.module_name if len(self.module_name) <= 10 else self.module_name[:9] + "…"
+        if self.charge_name:
+            chg_short = self.charge_name if len(self.charge_name) <= 9 else self.charge_name[:8] + "…"
+            self.setText(f"{short}\n[{chg_short}]")
+        else:
+            self.setText(short)
         cap_str = f"   Cap {load['cap_need']:.0f} GJ" if load.get("cap_need") else ""
         cal_str = f"   Cal {load['calibration']:.0f}" if load.get("calibration") else ""
+        chg_str = f"\nCharge: {self.charge_name}" if self.charge_name else ""
+        st_str = f"\nState: {self.module_state.upper()}" if self.module_state else ""
         self.setToolTip(
-            f"{name}\nCPU {load['cpu']:.0f} tf   PG {load['powergrid']:.0f} MW{cap_str}{cal_str}"
+            f"{self.module_name}{chg_str}{st_str}\n"
+            f"CPU {load['cpu']:.1f} tf   PG {load['powergrid']:.1f} MW{cap_str}{cal_str}\n"
+            f"(Click to remove · Right-click for charges & state)"
         )
         self.setStyleSheet(
-            f"QPushButton {{ background:#3d4450; color:{TEXT_PRIMARY}; border:1px solid {accent}; "
+            f"QPushButton {{ background:{bg}; color:{TEXT_PRIMARY}; border:1px solid {accent}; "
             f"border-bottom:3px solid {accent}; border-radius:2px; font-size:8px; font-weight:bold; }}"
             f"QPushButton:hover {{ background:#4b5563; border:2px solid {accent}; }}"
         )
@@ -374,30 +417,112 @@ class CapacitorSimWidget(QWidget):
 
 
 class MobilityWidget(QWidget):
-    """Maneuvering, align time, and sub-warp velocity readout."""
+    """Maneuvering, align time, sub-warp velocity, signature, and targeting readout."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        layout = QHBoxLayout(self)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 2, 0, 2)
-        layout.setSpacing(6)
+        layout.setSpacing(2)
 
+        row1 = QHBoxLayout()
+        row1.setContentsMargins(0, 0, 0, 0)
+        row1.setSpacing(6)
         self.speed_lbl = QLabel("Speed: 0 m/s")
-        self.align_lbl = QLabel("Align: 0.0 s")
-        self.warp_lbl = QLabel("Warp: 3.0 AU/s")
-
+        self.align_lbl = QLabel("Align: 0.00 s")
+        self.warp_lbl = QLabel("Warp: 0.0 AU/s")
         for w in (self.speed_lbl, self.align_lbl, self.warp_lbl):
             w.setStyleSheet(f"color:{TEXT_PRIMARY}; font-size:11px; font-family:Consolas, monospace; border:none;")
-            layout.addWidget(w)
+            row1.addWidget(w)
+        layout.addLayout(row1)
 
-    def set_mobility(self, mob: Dict[str, Any]):
+        row2 = QHBoxLayout()
+        row2.setContentsMargins(0, 0, 0, 0)
+        row2.setSpacing(6)
+        self.sig_lbl = QLabel("Sig: 0 m")
+        self.lock_lbl = QLabel("Lock: 0 km")
+        self.scan_lbl = QLabel("Scan: 0 mm")
+        for w in (self.sig_lbl, self.lock_lbl, self.scan_lbl):
+            w.setStyleSheet(f"color:{TEXT_SECONDARY}; font-size:10px; font-family:Consolas, monospace; border:none;")
+            row2.addWidget(w)
+        layout.addLayout(row2)
+
+    def set_mobility(self, mob: Dict[str, Any], targeting: Optional[Dict[str, Any]] = None):
         mob_data = mob or {}
+        tgt_data = targeting or {}
+        cold = mob_data.get("cold_speed", 0.0)
         spd = mob_data.get("max_speed", 0.0)
         align = mob_data.get("align_time", 0.0)
-        warp = mob_data.get("warp_speed", 3.0)
-        self.speed_lbl.setText(f"Speed: {spd:,.0f} m/s")
+        warp = mob_data.get("warp_speed", 0.0)
+        sig = mob_data.get("signature_radius", 0.0)
+        if abs(spd - cold) > 1.0:
+            self.speed_lbl.setText(f"Speed: {spd:,.0f} m/s ({cold:,.0f})")
+        else:
+            self.speed_lbl.setText(f"Speed: {spd:,.0f} m/s")
         self.align_lbl.setText(f"Align: {align:.2f} s")
-        self.warp_lbl.setText(f"Warp: {warp:.1f} AU/s")
+        self.warp_lbl.setText(f"Warp: {warp:.2f} AU/s")
+        self.sig_lbl.setText(f"Sig: {sig:,.0f} m")
+        self.lock_lbl.setText(f"Lock: {tgt_data.get('lock_range_km', 0.0):.1f} km ({tgt_data.get('max_locked_targets', 0)}x)")
+        self.scan_lbl.setText(f"Scan: {tgt_data.get('scan_resolution', 0.0):.0f} mm")
+
+
+class OffenseTankWidget(QWidget):
+    """Displays Pyfa-grade Offense (DPS / Volley) and Active/Passive Tank (EHP/s) telemetry."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 2, 0, 2)
+        layout.setSpacing(2)
+
+        self.dps_lbl = QLabel("DPS: 0.0   (Volley: 0)")
+        self.dps_lbl.setStyleSheet(
+            f"color:#f59e0b; font-size:11px; font-weight:bold; font-family:Consolas, monospace; border:none;"
+        )
+        self.dps_detail_lbl = QLabel("Turret: 0.0 · Missile: 0.0 · Drone: 0.0")
+        self.dps_detail_lbl.setStyleSheet(
+            f"color:{TEXT_HINT}; font-size:10px; font-family:Consolas, monospace; border:none;"
+        )
+        self.tank_lbl = QLabel("Tank: 0.0 EHP/s")
+        self.tank_lbl.setStyleSheet(
+            f"color:#38bdf8; font-size:11px; font-weight:bold; font-family:Consolas, monospace; border:none;"
+        )
+        self.drone_lbl = QLabel("Drones: 0/5 · 0/0 Mbit/s")
+        self.drone_lbl.setStyleSheet(
+            f"color:{TEXT_SECONDARY}; font-size:10px; font-family:Consolas, monospace; border:none;"
+        )
+        for w in (self.dps_lbl, self.dps_detail_lbl, self.tank_lbl, self.drone_lbl):
+            layout.addWidget(w)
+
+    def set_stats(self, stats: Dict[str, Any]):
+        total_dps = stats.get("total_dps", 0.0)
+        volley = stats.get("total_volley", 0.0)
+        t_dps = stats.get("turret_dps", 0.0)
+        m_dps = stats.get("missile_dps", 0.0)
+        d_dps = stats.get("drone_dps", 0.0)
+        self.dps_lbl.setText(f"DPS: {total_dps:,.1f}   (Volley: {volley:,.0f})")
+        self.dps_detail_lbl.setText(f"Turret: {t_dps:,.1f} · Missile: {m_dps:,.1f} · Drone: {d_dps:,.1f}")
+
+        tank_ehps = stats.get("total_tank_ehps", 0.0)
+        p_sh = stats.get("passive_shield_ehps", 0.0)
+        a_sh = stats.get("active_shield_ehps", 0.0)
+        a_ar = stats.get("active_armor_ehps", 0.0)
+        parts = []
+        if a_sh > 0.1:
+            parts.append(f"ShldRep {a_sh:,.1f}")
+        if a_ar > 0.1:
+            parts.append(f"ArmRep {a_ar:,.1f}")
+        if p_sh > 0.1:
+            parts.append(f"PassShld {p_sh:,.1f}")
+        detail = f" ({' · '.join(parts)})" if parts else ""
+        self.tank_lbl.setText(f"Tank: {tank_ehps:,.1f} EHP/s{detail}")
+
+        dr = stats.get("drones") or {}
+        self.drone_lbl.setText(
+            f"Drones: {dr.get('active_drones_count', 0)}/5 · "
+            f"{dr.get('used_bandwidth', 0):.0f}/{dr.get('max_bandwidth', 0):.0f} Mbit/s · "
+            f"{dr.get('bay_used_m3', 0):.0f}/{dr.get('bay_capacity_m3', 0):.0f} m³"
+        )
 
 
 class FittingLabWidget(QWidget):
@@ -446,10 +571,16 @@ class FittingLabWidget(QWidget):
         )
         ch.addWidget(self.ship_title, stretch=1)
         self.fit_name_edit = QLineEdit("Custom Fit")
-        self.fit_name_edit.setFixedWidth(220)
+        self.fit_name_edit.setFixedWidth(200)
         self.fit_name_edit.setPlaceholderText("Fit name")
         self.fit_name_edit.textChanged.connect(self._sync_eft_text)
         ch.addWidget(self.fit_name_edit)
+        self.skill_combo = QComboBox()
+        self.skill_combo.addItems(["Skills: All V", "Skills: All IV", "Skills: All 0"])
+        self.skill_combo.setFixedWidth(120)
+        self.skill_combo.setToolTip("Character skill profile for Dogma calculations (All V matches Pyfa default)")
+        self.skill_combo.currentIndexChanged.connect(lambda _: self._refresh_stats())
+        ch.addWidget(self.skill_combo)
         root.addWidget(chrome)
 
         split = QSplitter(Qt.Orientation.Horizontal)
@@ -482,7 +613,7 @@ class FittingLabWidget(QWidget):
         self.mod_search.textChanged.connect(lambda: self._search_debounce_timer.start(250))
         ll.addWidget(self.mod_search)
         self.mod_slot_filter = QComboBox()
-        self.mod_slot_filter.addItems(["All slots", "High", "Mid", "Low", "Rig"])
+        self.mod_slot_filter.addItems(["All slots", "High", "Mid", "Low", "Rig", "Subsystem"])
         self.mod_slot_filter.currentTextChanged.connect(self._refresh_module_list)
         ll.addWidget(self.mod_slot_filter)
         self.mod_list = QListWidget()
@@ -605,15 +736,19 @@ class FittingLabWidget(QWidget):
         rl.addWidget(self.pg_bar)
         rl.addWidget(self.cal_bar)
 
+        rl.addWidget(self._section("OFFENSE & TANK"))
+        self.offense_tank_widget = OffenseTankWidget()
+        rl.addWidget(self.offense_tank_widget)
+
         rl.addWidget(self._section("CAPACITOR SIMULATION"))
         self.cap_sim_widget = CapacitorSimWidget()
         rl.addWidget(self.cap_sim_widget)
 
-        rl.addWidget(self._section("NAVIGATION & MOBILITY"))
+        rl.addWidget(self._section("NAVIGATION & TARGETING"))
         self.mobility_widget = MobilityWidget()
         rl.addWidget(self.mobility_widget)
 
-        self.resource_caption = QLabel("Exact Dogma metrics for current hull & module configuration.")
+        self.resource_caption = QLabel("Official CCP SDE Dogma simulation (All skills, stacking penalties & charges).")
         self.resource_caption.setWordWrap(True)
         self.resource_caption.setStyleSheet(f"color:{TEXT_HINT}; font-size:10px; border:none;")
         rl.addWidget(self.resource_caption)
@@ -714,7 +849,7 @@ class FittingLabWidget(QWidget):
         mids = int(info.get("mid_slots") or 8)
         lows = int(info.get("low_slots") or 8)
         rigs = int(info.get("rig_slots") or 3)
-        subs = 5 if "Strategic Cruiser" in str(info.get("class") or "") or "T3" in str(info.get("class") or "") else 0
+        subs = int(info.get("subsystem_slots") or 0)
         cname = info.get("canonical_name", name)
         self.ship_title.setText(f"{cname}")
         self.sil_name.setText(cname)
@@ -757,13 +892,58 @@ class FittingLabWidget(QWidget):
             for i in range(count):
                 btn = SlotButton(kind, i)
                 btn.clicked.connect(lambda _, b=btn: self._on_slot_clicked(b))
+                btn.customContextMenuRequested.connect(lambda pos, b=btn: self._on_slot_context_menu(b, pos))
                 self.slot_buttons[kind].append(btn)
                 self.slot_grid.addWidget(btn, row_idx, i + 1)
+
+    def _current_skill_level(self) -> int:
+        idx = self.skill_combo.currentIndex() if hasattr(self, "skill_combo") else 0
+        return (5, 4, 0)[idx] if 0 <= idx < 3 else 5
+
+    def _on_slot_context_menu(self, btn: SlotButton, pos):
+        if not btn.module_name:
+            return
+        menu = QMenu(self)
+        store = get_sde_store()
+        mt = store.resolve_type(btn.module_name)
+        if mt is not None:
+            charges = store.compatible_charges(mt.type_id)
+            if charges:
+                chg_menu = menu.addMenu("Load Charge / Ammo")
+                for ct in charges[:60]:
+                    act = chg_menu.addAction(ct.name)
+                    act.triggered.connect(lambda _, c_name=ct.name, b=btn: self._set_slot_charge(b, c_name))
+                if btn.charge_name:
+                    clr = menu.addAction("Unload Charge")
+                    clr.triggered.connect(lambda _, b=btn: self._set_slot_charge(b, None))
+                menu.addSeparator()
+
+        st_menu = menu.addMenu("Module State")
+        for label, st_val in (("Auto (Active / Online)", None), ("Active", "active"), ("Overheated", "overheated"), ("Offline", "offline")):
+            act = st_menu.addAction(label)
+            act.triggered.connect(lambda _, s=st_val, b=btn: self._set_slot_state(b, s))
+
+        menu.addSeparator()
+        rem = menu.addAction("Remove Module")
+        rem.triggered.connect(lambda _, b=btn: (b.set_empty(), self._after_fit_change()))
+        menu.exec(btn.mapToGlobal(pos))
+
+    def _set_slot_charge(self, btn: SlotButton, charge_name: Optional[str]):
+        if btn.module_name:
+            btn.set_module(btn.module_name, charge=charge_name, state=btn.module_state)
+            self._after_fit_change()
+
+    def _set_slot_state(self, btn: SlotButton, state: Optional[str]):
+        if btn.module_name:
+            btn.set_module(btn.module_name, charge=btn.charge_name, state=state)
+            self._after_fit_change()
 
     def _refresh_module_list(self):
         self.mod_list.clear()
         q = (self.mod_search.text() or "").strip().lower()
         slot_f = self.mod_slot_filter.currentText()
+        max_items = 250 if not q else 400
+        added = 0
         for name, info in MODULE_DATABASE.items():
             slot = str(info.get("slot") or "")
             if slot_f != "All slots" and slot.lower() != slot_f.lower():
@@ -785,8 +965,11 @@ class FittingLabWidget(QWidget):
             font.setPointSize(10)
             item.setFont(font)
             desc = info.get("description", "")
-            item.setToolTip(f"{name}\nSlot: {slot} | Category: {info.get('category', 'Module')}\nCPU: {load['cpu']:.0f} tf | PG: {load['powergrid']:.0f} MW{extra_cap}\n{desc}")
+            item.setToolTip(f"{name}\nSlot: {slot} | Category: {info.get('category', 'Module')}\nCPU: {load['cpu']:.1f} tf | PG: {load['powergrid']:.1f} MW{extra_cap}\n{desc}")
             self.mod_list.addItem(item)
+            added += 1
+            if added >= max_items:
+                break
 
     def _selected_module_name(self, item: Optional[QListWidgetItem] = None) -> Optional[str]:
         it = item or self.mod_list.currentItem()
@@ -805,6 +988,8 @@ class FittingLabWidget(QWidget):
             return "low"
         if slot.startswith("rig"):
             return "rig"
+        if slot.startswith("sub"):
+            return "sub"
         return "high"
 
     def _after_fit_change(self):
@@ -887,13 +1072,22 @@ class FittingLabWidget(QWidget):
         self._after_fit_change()
 
     def _slot_names(self, kind: str) -> List[str]:
-        return [b.module_name for b in self.slot_buttons.get(kind, []) if b.module_name]
+        return [b.eft_line() for b in self.slot_buttons.get(kind, []) if b.eft_line()]
 
     def _all_fitted(self) -> List[str]:
         names: List[str] = []
         for kind in ("high", "mid", "low", "rig", "sub"):
             names.extend(self._slot_names(kind))
         return names
+
+    def _all_fitted_specs(self) -> List[ModuleSpec]:
+        specs: List[ModuleSpec] = []
+        for kind in ("high", "mid", "low", "rig", "sub"):
+            for b in self.slot_buttons.get(kind, []):
+                sp = b.to_spec()
+                if sp is not None:
+                    specs.append(sp)
+        return specs
 
     def current_eft(self) -> str:
         hull = self.hull_combo.currentText().strip() or "Unknown"
@@ -918,7 +1112,12 @@ class FittingLabWidget(QWidget):
 
     def _refresh_stats(self):
         hull = self.hull_combo.currentText().strip()
-        stats = compute_fit(hull, self._all_fitted())
+        stats = compute_fit(
+            hull,
+            self._all_fitted_specs(),
+            drones=self.drones,
+            skill_level=self._current_skill_level(),
+        )
         self.cpu_bar.set_values(stats["cpu_used"], stats["cpu_output"], stats["cpu_ok"])
         self.pg_bar.set_values(stats["pg_used"], stats["pg_output"], stats["pg_ok"])
         self.cal_bar.set_values(stats["cal_used"], stats["cal_output"], stats["cal_ok"])
@@ -933,12 +1132,13 @@ class FittingLabWidget(QWidget):
             stats.get("armor_resists", {}),
             stats.get("hull_resists", {}),
         )
+        self.offense_tank_widget.set_stats(stats)
         self.cap_sim_widget.set_cap_stats(
             stats.get("capacitor", 0.0),
             stats.get("cap_recharge", 0.0),
             stats.get("cap_sim", {}),
         )
-        self.mobility_widget.set_mobility(stats.get("mobility", {}))
+        self.mobility_widget.set_mobility(stats.get("mobility", {}), stats.get("targeting", {}))
         if self.fitting_subsystem is not None:
             self.fitting_subsystem.publish_computed_stats(
                 hull,
@@ -994,12 +1194,7 @@ class FittingLabWidget(QWidget):
                     mids = int(info.get("mid_slots") or 8)
                     lows = int(info.get("low_slots") or 8)
                     rigs = int(info.get("rig_slots") or 3)
-                    subs = (
-                        5
-                        if "Strategic Cruiser" in str(info.get("class") or "")
-                        or "T3" in str(info.get("class") or "")
-                        else 0
-                    )
+                    subs = int(info.get("subsystem_slots") or 0)
                     cname = info.get("canonical_name", hull)
                     self.ship_title.setText(cname)
                     self.sil_name.setText(cname)
@@ -1016,9 +1211,9 @@ class FittingLabWidget(QWidget):
             self.fit_name_edit.setText(parsed.get("fit_name") or "Custom Fit")
 
             mapping = {
-                "high": parsed.get("high_slots") or [],
-                "mid": parsed.get("mid_slots") or [],
-                "low": parsed.get("low_slots") or [],
+                "high": parsed.get("high_slots_raw") or parsed.get("high_slots") or [],
+                "mid": parsed.get("mid_slots_raw") or parsed.get("mid_slots") or [],
+                "low": parsed.get("low_slots_raw") or parsed.get("low_slots") or [],
                 "rig": parsed.get("rig_slots") or [],
                 "sub": parsed.get("subsystems") or [],
             }
