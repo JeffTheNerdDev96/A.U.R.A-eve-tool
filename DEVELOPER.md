@@ -151,7 +151,15 @@ All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source
 
 > **Runtime Notes:** `entry/app.py`, `scripts/run.bat`, and `linux/run_aura.sh` export `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` so `pymumble==1.6.1` operates cleanly alongside `protobuf==7.36.2`. Optional Proton/Wine fallback DLLs (`bootstrap/wine_dlls/`) are only populated during standalone packaging builds.
 >
-> **Known Issue — Non-Functional NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` currently only builds and compiles an unused 512×512 dummy MatMul graph in OpenVINO/DirectML at startup (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, CUDA, or Vulkan). This is a known bug and will be resolved at a later date.
+> **Known Issues (`v1.0-beta` — to be resolved at a later date):**
+> - **Non-Functional NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` only builds and compiles an unused 512×512 dummy MatMul graph in OpenVINO/DirectML at startup (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, CUDA, or Vulkan).
+> - **Broken Standalone Build (`tools/build_standalone.py`):** Does not bundle `data/eve_dogma.sqlite`, causing `FileNotFoundError` in Fitting Lab and SDE lookups.
+> - **Deadlock Hazard (`subsystems/combat/service.py`):** `CombatSubsystem.feed_line()` calls `event_bus.publish()` while holding a non-reentrant `threading.Lock`; synchronous same-thread subscribers reading any locked property will deadlock.
+> - **Destructive Idle Timeout (`ui/app_window.py`):** `_on_idle_timeout()` unconditionally wipes `chat_history` and `chat_display` after 5 minutes of inactivity.
+> - **Broken D-Scan Diff Default (`subsystems/dscan/service.py`):** `parse_dscan()` never updates `self.last_analysis`.
+> - **Unwired Audio Alerts (`subsystems/intel/service.py`):** `ThreatAlertEvent.trigger_sound=True` has no audio player wired up.
+> - **Escaped HTML in Chat Headers (`ui/app_window.py`):** Literal `<b>` tags render in large D-Scan chat headers.
+> - **XMPP Disconnect Race (`subsystems/xmpp_chat/client.py`):** `disconnect()` ignores `_WORKER_JOIN_SEC` (3 s) and uses a hardcoded `0.5 s` `worker.join()` timeout before clearing `self._worker_thread`.
 
 | Series | Domain |
 |---|---|

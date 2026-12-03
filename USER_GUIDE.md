@@ -49,7 +49,7 @@ A.U.R.A. is an **offline-first, cross-platform companion** for EVE Online suppor
 
 **Purge:** Instantly halts neural token generation, unloads the local GGUF model from VRAM/RAM, purges conversation history, wipes attachments, and clears ephemeral session memory.
 
-**Inactivity Standby:** After **5 minutes** of inactivity (no user input and no active generation), the local model automatically unloads to free GPU/CPU resources. The next prompt re-arms the core on demand.
+**Inactivity Standby:** After **5 minutes** of inactivity (no user input and no active generation), the local model automatically unloads to free GPU/CPU resources. The next prompt re-arms the core on demand. *(Known Issue: inactivity standby currently also clears chat history and the chat display; this will be resolved at a later date.)*
 
 ---
 
@@ -313,6 +313,19 @@ All diagnostic errors are logged to `logs/crash.log`:
 | **`AURA-ERR-8003`** | VOIP Opus Codec Missing | Place `opus.dll` in `A.U.R.A. Source/voip_runtime/` on Windows (or install system `libopus` on Linux), then restart A.U.R.A. |
 | **`AURA-ERR-8004`** | VOIP Audio Device Error | Check default microphone/speaker permissions and re-pick devices in the VOIP tab. |
 | **`AURA-ERR-8005`** | VOIP Channel Join Failed | Verify the channel path spelling (e.g. `Fleet 1 / Reserves`) and your channel access. |
+
+### Known Issues (`v1.0-beta`)
+
+The following issues are known and will be resolved at a later date:
+
+- **Intel/AMD NPU Acceleration Non-Functional:** OpenVINO (`install_intel_npu.bat`) and DirectML (`install_amd_npu.bat`) NPU acceleration is currently non-functional; 100% of real local LLM inference runs via `llama.cpp` (CPU, CUDA, or Vulkan).
+- **Standalone Build Missing Fitting/SDE Database:** Standalone builds produced by `build_standalone.py` do not bundle `data/eve_dogma.sqlite`, causing `FileNotFoundError` in the Fitting Lab and SDE lookups.
+- **Destructive 5-Minute Idle Timeout:** After 5 minutes of inactivity, `_on_idle_timeout()` clears `chat_history` and `chat_display` in addition to unloading the local model.
+- **D-Scan Default Diff:** `parse_dscan()` does not update `last_analysis`, so default snapshot diffing does not retain the previous scan automatically.
+- **Audio Threat Alerts Unwired:** Threat alerts with `trigger_sound=True` do not currently play an audio sound.
+- **Escaped HTML in Large D-Scan Chat Headers:** Large D-Scan handovers in chat may display literal `<b>` tags in the header.
+- **XMPP Disconnect Race:** Disconnecting from XMPP uses a `0.5 s` worker join timeout instead of the configured 3 s timeout, which can race with background disconnect cleanup.
+- **Combat Event Bus Deadlock Hazard:** Synchronous same-thread subscribers to combat events that read locked `CombatSubsystem` properties during dispatch can deadlock.
 
 ---
 

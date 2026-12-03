@@ -19,7 +19,16 @@ Feature-complete offline all-in-one beta release featuring a full Fenris Creatio
 
 ### Known Issues
 
-- **Non-Functional Intel/AMD NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` currently only constructs and compiles a random 512×512 dummy MatMul graph in OpenVINO/DirectML at model load (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is explicitly disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan). Documented in code and user/developer docs; will be resolved at a later date.
+The following known issues in `v1.0-beta` are tracked and will be resolved at a later date:
+
+- **Non-Functional Intel/AMD NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` currently only constructs and compiles a random 512×512 dummy MatMul graph in OpenVINO/DirectML at model load (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is explicitly disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan).
+- **Standalone Build Missing Dogma SDE (`tools/build_standalone.py`):** Standalone builds do not bundle `data/eve_dogma.sqlite`, causing `FileNotFoundError` when using the Fitting Lab or SDE lookups.
+- **Deadlock Hazard in Combat Log Ingestion (`subsystems/combat/service.py`):** `CombatSubsystem.feed_line()` calls `event_bus.publish()` while holding a non-reentrant `threading.Lock`; synchronous same-thread subscribers reading any locked property will deadlock.
+- **Destructive Idle Timeout (`ui/app_window.py`):** After 5 minutes of inactivity, `_on_idle_timeout()` unconditionally clears `chat_history` and `chat_display` in addition to unloading the model.
+- **Broken D-Scan Diff Default (`subsystems/dscan/service.py`):** `parse_dscan()` does not update `self.last_analysis`, breaking default snapshot diffing.
+- **Unwired Audio Alerts (`subsystems/intel/service.py`):** `ThreatAlertEvent.trigger_sound=True` currently has no audio playback backend wired up.
+- **Escaped HTML in Large D-Scan Chat Headers (`ui/app_window.py`):** Literal `<b>` tags render in large D-Scan chat headers.
+- **XMPP Disconnect Race (`subsystems/xmpp_chat/client.py`):** `disconnect()` ignores `_WORKER_JOIN_SEC` (3 s) and uses a hardcoded `0.5 s` `worker.join()` timeout before clearing `self._worker_thread`.
 
 ### Changed
 
