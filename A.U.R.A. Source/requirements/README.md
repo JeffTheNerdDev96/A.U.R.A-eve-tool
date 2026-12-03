@@ -10,18 +10,20 @@ Recommended: run `install_auto.bat` to detect hardware and compose stacks. Named
 
 OS GPU/NPU drivers are **checked and linked**, never silently installed.
 
+> **Known Issue — Non-Functional NPU Acceleration:** Intel AI Boost (OpenVINO) and AMD Ryzen AI (DirectML) NPU acceleration is currently **non-functional**. `NeuralHardwareCoProcessor` in `subsystems/ai/engine.py` only builds and compiles an unused 512×512 dummy MatMul graph whose stream mesh is disabled, while **100% of real LLM inference runs on `llama.cpp`** (CPU, NVIDIA CUDA, or Vulkan). This is a known issue and will be resolved at a later date.
+
 ---
 
-## 1. Intel AI Boost NPU
+## 1. Intel AI Boost NPU *(Known Issue — Non-Functional)*
 * **Hardware**: `Intel(R) AI Boost` (Meteor Lake, Lunar Lake, Arrow Lake).
-* **Backend**: OpenVINO Level Zero NPU plugin (coprocessor). Chat GGUF stays on CPU llama-cpp unless an Intel GPU script/auto compose also installed Vulkan.
+* **Backend**: OpenVINO Level Zero NPU plugin (coprocessor). **Known Issue:** NPU inference acceleration is currently non-functional (only compiles an unused dummy graph at startup) and will be resolved at a later date; 100% of chat GGUF inference runs on CPU `llama.cpp` unless an Intel GPU script/auto compose also installed Vulkan.
 * **Setup**: `install_intel_npu.bat`
 
 ---
 
-## 2. AMD Ryzen AI (XDNA NPUs)
+## 2. AMD Ryzen AI (XDNA NPUs) *(Known Issue — Non-Functional)*
 * **Hardware**: Ryzen AI 300 / 8040 / 7040 (XDNA / XDNA 2).
-* **Backend**: ONNX Runtime DirectML coprocessor. Chat GGUF uses CPU llama-cpp on this named script.
+* **Backend**: ONNX Runtime DirectML coprocessor. **Known Issue:** NPU inference acceleration is currently non-functional (only compiles an unused dummy graph at startup) and will be resolved at a later date; 100% of chat GGUF inference runs on CPU `llama.cpp` on this named script.
 * **Setup**: `install_amd_npu.bat`
 
 ---

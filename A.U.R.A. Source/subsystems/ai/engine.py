@@ -279,7 +279,14 @@ def _load_llama_with_timeout(llama_kwargs: Dict[str, Any], timeout_sec: float):
 class NeuralHardwareCoProcessor:
     """
     Optional OpenVINO / DirectML co-processor helper.
-    Continuous stream-mesh execution is disabled to avoid contending with llama.cpp for GPU/NPU resources.
+
+    KNOWN ISSUE (NPU Acceleration Non-Functional):
+    Despite advertising Intel/AMD NPU acceleration, this class currently only builds
+    a random 512x512 dummy MatMul graph in OpenVINO/DirectML whose stream mesh is
+    explicitly disabled in ``start_stream_mesh()``. ``UnifiedInferenceEngine._load_model()``
+    still compiles this unused dummy graph at startup via ``arm_for_load()``, while 100%
+    of real LLM inference runs on ``llama.cpp`` (CPU, CUDA, or Vulkan).
+    This is a known bug and will be resolved at a later date.
     """
     def __init__(self, detector: HardwareDetector):
         self.detector = detector
@@ -457,11 +464,18 @@ class NeuralHardwareCoProcessor:
         return stop_event
 
     def start_stream_mesh(self, target_mode: str = "NPU"):
-        """Dummy tensor mesh is disabled — it contended with llama.cpp for the same GPU/NPU."""
+        """
+        KNOWN ISSUE / BUG: Dummy tensor mesh is explicitly disabled because it only ran a
+        random 512x512 MatMul graph and contended with llama.cpp for the same GPU/NPU.
+        Real NPU inference offload is not implemented yet; 100% of real inference runs on
+        llama.cpp. To be resolved at a later date.
+        """
         self.stop_all_workers()
         return None
 
     def execute(self, target_mode: str = "FULL_MESH", iterations: int = 2):
+        # KNOWN ISSUE / BUG: Executes only the random 512x512 dummy MatMul graph, not real
+        # LLM inference (which runs 100% on llama.cpp). To be resolved at a later date.
         compiled = self._get_or_compile(target_mode) or self._get_or_compile("FULL_MESH") or self._get_or_compile("CPU")
         if compiled is not None:
             try:
@@ -643,6 +657,10 @@ class UnifiedInferenceEngine:
                 self.error_code = None
                 print(f"[A.U.R.A.] Tactical Neural Core '{config.model_display_name}' online & ready for combat!")
 
+                # KNOWN ISSUE / BUG: arm_for_load() still compiles the unused 512x512 dummy
+                # OpenVINO/DirectML MatMul graph at startup even though start_stream_mesh()
+                # is disabled and 100% of real inference runs on llama.cpp. To be resolved
+                # at a later date.
                 if self.coprocessor:
                     try:
                         self.coprocessor.arm_for_load(self.detector.preferred_coprocessor_target(heavy=False))

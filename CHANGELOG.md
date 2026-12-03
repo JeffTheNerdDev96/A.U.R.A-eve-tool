@@ -17,6 +17,10 @@ Ahead of each full release, changelogs appear on the active development branch. 
 
 Feature-complete offline all-in-one beta release featuring a full Fenris Creations / CCP game data Dogma fitting engine (`data/eve_dogma.sqlite`), dynamic versioning, refreshed 2026 EVE SDE/market/module data, Microsoft Phi-4 Mini local copilot refinement, unified Linux migration (`linux/`, *Experimental*), and full adversarial security and correctness hardening.
 
+### Known Issues
+
+- **Non-Functional Intel/AMD NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` currently only constructs and compiles a random 512×512 dummy MatMul graph in OpenVINO/DirectML at model load (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is explicitly disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan). Documented in code and user/developer docs; will be resolved at a later date.
+
 ### Changed
 
 - **Full Fenris Creations / CCP Game Data Dogma Fitting Engine & Fitting Lab Overhaul (`data/eve_dogma.sqlite`, `core/sde_store.py`, `core/eve_data.py`, `core/eve_modules_data.py`, `core/eve_ships_data.py`, `subsystems/fitting/engine.py`, `subsystems/fitting/stats.py`, `subsystems/fitting/parser.py`, `ui/tabs/fitting_tab.py`, `USER_GUIDE.md`):**

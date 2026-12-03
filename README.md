@@ -107,6 +107,8 @@ Standalone installer: `AURA_Setup_v1.0-beta.exe` (with `AURA_Setup_v1.0-beta.exe
 
 Details on hardware profiles and co-processors: [requirements/README.md](A.U.R.A.%20Source/requirements/README.md).
 
+> **Known Issue — Intel/AMD NPU Acceleration:** Intel AI Boost (OpenVINO) and AMD Ryzen AI (DirectML) NPU acceleration is currently **non-functional**. `NeuralHardwareCoProcessor` in `subsystems/ai/engine.py` only compiles an unused dummy graph at startup while 100% of real local LLM inference runs via `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan). This is a known issue and will be resolved at a later date.
+
 Mumble VOIP connections require the native Opus codec library (`A.U.R.A. Source/voip_runtime/opus.dll` on Windows, or system `libopus` installed via `./linux/install.sh` on Linux). Without it, Mumble connections cannot be initialized.
 
 ---
