@@ -1,6 +1,6 @@
-> **V1.0 Beta Official Launch: December 3rd, 2026**
+> **V1.0 Beta Official Launch: Week of December 6th, 2026**
 >
-> Big thanks to everyone who has been testing, using, and giving feedback through this almost 6 month alpha process. The v1.0 beta release is planned for December 3rd, 2026. The release installer, SHA checksums, and full merged source code will be up on GitHub soon, with the full Rust rework without AI planned to follow shortly after.
+> Big thanks to everyone who has been testing, using, and giving feedback through this almost 6 month alpha process. The v1.0 beta release has been adjusted to the week of December 6th, 2026 while wrapping up a few remaining bug fixes. The release installer, SHA checksums, and full merged source code will be up on GitHub soon, with the full Rust rework without AI planned to follow shortly after.
 
 # Adaptive Underworld Recon Array (A.U.R.A.)
 
