@@ -37,7 +37,7 @@ Useful CLI flags:
 ./linux/install.sh --backend cpu --with-model       # Portable CPU + download Phi-4 Mini (~2.5 GB)
 ./linux/install.sh --backend vulkan --no-model      # Vulkan compute, skip model download
 ./linux/install.sh --backend cuda                   # NVIDIA CUDA (auto-matches host CUDA version)
-./linux/install.sh --openvino                       # Optional Intel OpenVINO probe (Experimental; NPU inference currently non-functional)
+./linux/install.sh --openvino                       # Optional Intel OpenVINO device probe (Experimental; LLM runs on llama.cpp)
 ./linux/install.sh --no-voip                        # Skip Mumble VOIP client
 ```
 
@@ -89,4 +89,4 @@ A.U.R.A. automatically discovers EVE Online Chatlogs and Gamelogs across:
 | Fedora 41 / 42 / 43 | Untested *(Experimental)* | Pending real-host verification |
 | Arch Linux | Untested *(Experimental)* | Pending real-host verification |
 | openSUSE Tumbleweed / Leap | Untested *(Experimental)* | Pending real-host verification |
-| Backends (`cpu` / `vulkan` / `cuda` / `openvino`) | Untested on native Linux *(Experimental)* | Pending `linux/verify_backend.py` runs. **Known Issue:** OpenVINO/NPU acceleration is currently non-functional (100% of real inference runs on `llama.cpp`) and will be resolved at a later date. |
+| Backends (`cpu` / `vulkan` / `cuda` / `openvino`) | Untested on native Linux *(Experimental)* | Pending `linux/verify_backend.py` runs. LLM inference runs via `llama.cpp` (`cpu` / `vulkan` / `cuda`); `--openvino` is optional device probing only. |

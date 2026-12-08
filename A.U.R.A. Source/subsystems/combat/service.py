@@ -138,6 +138,7 @@ class CombatSubsystem(BaseSubsystem):
             return
 
         now = time.time()
+        pending_event = None
 
         with self._lock:
             if isinstance(record, DamageVolley):
@@ -179,7 +180,7 @@ class CombatSubsystem(BaseSubsystem):
                     "quality": record.quality,
                 })
 
-                self.event_bus.publish(CombatDamageEvent(
+                pending_event = CombatDamageEvent(
                     target=record.target,
                     attacker=record.attacker,
                     attacker_ship=record.attacker_ship,
@@ -189,7 +190,7 @@ class CombatSubsystem(BaseSubsystem):
                     quality=record.quality,
                     is_incoming=record.is_incoming,
                     time_str=record.time_str,
-                ))
+                )
 
             elif isinstance(record, EWARAction):
                 # Track only incoming EWAR applied to You as active hostile debuffs
@@ -206,7 +207,7 @@ class CombatSubsystem(BaseSubsystem):
                     "intensity": record.intensity,
                 })
 
-                self.event_bus.publish(EWARAlertEvent(
+                pending_event = EWARAlertEvent(
                     attacker=record.attacker,
                     attacker_ship=record.attacker_ship,
                     target=record.target,
@@ -214,7 +215,7 @@ class CombatSubsystem(BaseSubsystem):
                     intensity=record.intensity,
                     active=True,
                     time_str=record.time_str,
-                ))
+                )
 
             elif isinstance(record, ShipDestruction):
                 self._recent_kills.append(record)
@@ -226,12 +227,12 @@ class CombatSubsystem(BaseSubsystem):
                     "is_self": record.is_self,
                 })
 
-                self.event_bus.publish(CombatShipDestroyedEvent(
+                pending_event = CombatShipDestroyedEvent(
                     victim=record.victim,
                     ship=record.ship,
                     is_self=record.is_self,
                     time_str=record.time_str,
-                ))
+                )
 
             elif isinstance(record, MiningCycle):
                 self._recent_events.append({
@@ -242,12 +243,15 @@ class CombatSubsystem(BaseSubsystem):
                     "m3": record.volume_m3,
                 })
 
-                self.event_bus.publish(MiningYieldEvent(
+                pending_event = MiningYieldEvent(
                     ore_name=record.ore_name,
                     units=record.units,
                     volume_m3=record.volume_m3,
                     time_str=record.time_str,
-                ))
+                )
+
+        if pending_event is not None:
+            self.event_bus.publish(pending_event)
 
     def reset_stats(self) -> None:
         """Reset engagement counters and rolling histories."""

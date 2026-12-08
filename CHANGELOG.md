@@ -17,19 +17,6 @@ Ahead of each full release, changelogs appear on the active development branch. 
 
 Feature-complete offline all-in-one beta release featuring a full Fenris Creations / CCP game data Dogma fitting engine (`data/eve_dogma.sqlite`), dynamic versioning, refreshed 2026 EVE SDE/market/module data, Microsoft Phi-4 Mini local copilot refinement, unified Linux migration (`linux/`, *Experimental*), and full adversarial security and correctness hardening.
 
-### Known Issues
-
-The following known issues in `v1.0-beta` are tracked and will be resolved at a later date:
-
-- **Non-Functional Intel/AMD NPU Acceleration (`subsystems/ai/engine.py`):** `NeuralHardwareCoProcessor` currently only constructs and compiles a random 512×512 dummy MatMul graph in OpenVINO/DirectML at model load (`_load_model()` → `arm_for_load()`) while `start_stream_mesh()` is explicitly disabled and 100% of real LLM inference runs on `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan).
-- **Standalone Build Missing Dogma SDE (`tools/build_standalone.py`):** Standalone builds do not bundle `data/eve_dogma.sqlite`, causing `FileNotFoundError` when using the Fitting Lab or SDE lookups.
-- **Deadlock Hazard in Combat Log Ingestion (`subsystems/combat/service.py`):** `CombatSubsystem.feed_line()` calls `event_bus.publish()` while holding a non-reentrant `threading.Lock`; synchronous same-thread subscribers reading any locked property will deadlock.
-- **Destructive Idle Timeout (`ui/app_window.py`):** After 5 minutes of inactivity, `_on_idle_timeout()` unconditionally clears `chat_history` and `chat_display` in addition to unloading the model.
-- **Broken D-Scan Diff Default (`subsystems/dscan/service.py`):** `parse_dscan()` does not update `self.last_analysis`, breaking default snapshot diffing.
-- **Unwired Audio Alerts (`subsystems/intel/service.py`):** `ThreatAlertEvent.trigger_sound=True` currently has no audio playback backend wired up.
-- **Escaped HTML in Large D-Scan Chat Headers (`ui/app_window.py`):** Literal `<b>` tags render in large D-Scan chat headers.
-- **XMPP Disconnect Race (`subsystems/xmpp_chat/client.py`):** `disconnect()` ignores `_WORKER_JOIN_SEC` (3 s) and uses a hardcoded `0.5 s` `worker.join()` timeout before clearing `self._worker_thread`.
-
 ### Changed
 
 - **Full Fenris Creations / CCP Game Data Dogma Fitting Engine & Fitting Lab Overhaul (`data/eve_dogma.sqlite`, `core/sde_store.py`, `core/eve_data.py`, `core/eve_modules_data.py`, `core/eve_ships_data.py`, `subsystems/fitting/engine.py`, `subsystems/fitting/stats.py`, `subsystems/fitting/parser.py`, `ui/tabs/fitting_tab.py`, `USER_GUIDE.md`):**
@@ -89,6 +76,16 @@ The following known issues in `v1.0-beta` are tracked and will be resolved at a 
 - **Payload Checksum Integrity (`A.U.R.A. Source/data/checksums.sha256`):** Regenerated the SHA-256 manifest against all tracked `A.U.R.A. Source/` files (128/128 entries verified matching).
 
 ### Fixed — Bug Fixes, Concurrency, Cross-Platform, Performance & Installers
+
+- **Pre-Beta Stability & Logic Fixes (`subsystems/ai/engine.py`, `tools/build_standalone.py`, `subsystems/combat/service.py`, `subsystems/dscan/service.py`, `subsystems/xmpp_chat/client.py`, `ui/app_window.py`):**
+  - **Removed Unused Dummy NPU Graph Compilation (`subsystems/ai/engine.py`):** Removed the legacy random 512×512 OpenVINO/DirectML dummy MatMul graph and startup compilation from `NeuralHardwareCoProcessor` and `_load_model()` (retaining a clean no-op compatibility stub), removed the unused `numpy` import in `engine.py`, and aligned documentation to clearly state that 100% of local LLM inference runs on `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan).
+  - **Bundled Dogma SDE in Standalone Builds (`tools/build_standalone.py`):** Added `data/eve_dogma.sqlite` to PyInstaller `--add-data` so standalone builds no longer raise `FileNotFoundError` in the Fitting Lab or SDE lookups.
+  - **Eliminated Combat EventBus Deadlock Hazard (`subsystems/combat/service.py`):** Deferred `event_bus.publish()` in `CombatSubsystem.feed_line()` until after `self._lock` is released so synchronous same-thread subscribers reading locked properties cannot deadlock.
+  - **Non-Destructive 5-Minute Idle Standby (`ui/app_window.py`):** Updated `_on_idle_timeout()` to unload the local model without wiping `chat_history` or `chat_display` (reserving full conversation clearing for manual **Purge**).
+  - **Fixed D-Scan Default Snapshot Diffing (`subsystems/dscan/service.py`):** Updated `parse_dscan()` to persist `self.last_analysis = analysis` so `diff_snapshots(current)` defaults cleanly to the previous sweep.
+  - **Wired Threat Audio Alerts (`ui/app_window.py`):** Connected `ThreatAlertEvent.trigger_sound` to a debounced cross-platform alert chime (`winsound.MessageBeep` on Windows, `QApplication.beep()` elsewhere), respecting the alerts toggle.
+  - **Fixed Escaped HTML in Chat Headers (`ui/app_window.py`):** Removed raw `<b>` tags from large D-Scan and critical threat chat headers that were previously rendered literally by `escape_html()`.
+  - **Fixed XMPP Disconnect Join Race (`subsystems/xmpp_chat/client.py`):** Updated `disconnect()` to join the worker thread using `_WORKER_JOIN_SEC` (3 s) instead of a hardcoded `0.5 s` timeout, clearing `self._worker_thread` only once stopped.
 
 - **Numeric & Locale Parsing (`core/input_safety.py`, `subsystems/utilities/`, `subsystems/combat/parser.py`, `subsystems/dscan/parser.py`):** Fixed `parse_float_safe()` so single-dot 3-decimal floats (`1.250 AU`, `1.500 m3`) parse as decimals instead of multiplying by 1,000×, while preserving European dot-thousands parsing for whole-integer EVE mining units (`1.200 units`) and D-Scan meter distances (`1.500 m`).
 - **Intel Clear Negation & Hostile Override (`subsystems/intel/parser.py`):** Prevented negated phrases (`not clear`, `unsafe`) and messages containing explicit hostile indicators (ships, explicit pilot counts, cyno, bubble) from being misclassified as `CLEAR`.

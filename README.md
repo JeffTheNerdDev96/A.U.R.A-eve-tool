@@ -111,21 +111,6 @@ Mumble VOIP connections require the native Opus codec library (`A.U.R.A. Source/
 
 ---
 
-## Known Issues
-
-The following issues are known in `v1.0-beta` and will be resolved at a later date:
-
-- **Non-Functional Intel/AMD NPU Acceleration:** Intel AI Boost (OpenVINO) and AMD Ryzen AI (DirectML) NPU acceleration is currently non-functional (`NeuralHardwareCoProcessor` in `subsystems/ai/engine.py` only compiles an unused dummy graph at startup while 100% of real local LLM inference runs via `llama.cpp` on CPU, NVIDIA CUDA, or Vulkan).
-- **Standalone Build Missing Dogma Database:** `tools/build_standalone.py` does not currently bundle `data/eve_dogma.sqlite`, causing `FileNotFoundError` in standalone builds when using the Fitting Lab or SDE lookups.
-- **Combat Event Bus Deadlock Hazard:** `CombatSubsystem.feed_line()` calls `event_bus.publish()` while holding a non-reentrant `threading.Lock`; synchronous same-thread subscribers reading any locked property will deadlock.
-- **Destructive Chat Idle Timeout:** After 5 minutes of inactivity, `_on_idle_timeout()` unconditionally clears `chat_history` and `chat_display` in addition to unloading the model.
-- **D-Scan Default Diff:** `parse_dscan()` does not update `self.last_analysis`, breaking default snapshot diffing.
-- **Unwired Threat Audio Alerts:** `ThreatAlertEvent.trigger_sound=True` does not currently trigger audio playback.
-- **Escaped HTML in Large D-Scan Chat Headers:** Literal `<b>` tags may appear in large D-Scan chat headers.
-- **XMPP Disconnect Race:** `disconnect()` ignores `_WORKER_JOIN_SEC` (3 s) and uses a hardcoded `0.5 s` worker join timeout.
-
----
-
 ## Credits & Attributions
 
 Full attributions: [CREDITS.md](CREDITS.md) and the **Credits** modal in the application.

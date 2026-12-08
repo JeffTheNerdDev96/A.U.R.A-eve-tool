@@ -55,6 +55,7 @@ class DScanSubsystem(BaseSubsystem):
     def parse_dscan(self, dscan_text: str) -> DScanAnalysis:
         """Parses raw D-Scan text and returns structured class breakdowns."""
         analysis = self.parser.parse_dscan(dscan_text)
+        self.last_analysis = analysis
         self.event_bus.publish(
             DScanParsedEvent(
                 total_ships=analysis.total_ships,

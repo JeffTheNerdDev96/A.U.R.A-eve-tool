@@ -292,9 +292,9 @@ class XMPPProtocolAdapter:
         worker = self._worker_thread
         on_worker = worker is not None and threading.current_thread() is worker
         if worker is not None and worker.is_alive() and not on_worker:
-            worker.join(timeout=0.5)
+            worker.join(timeout=_WORKER_JOIN_SEC)
 
-        if not on_worker:
+        if not on_worker and (worker is None or not worker.is_alive()):
             self._worker_thread = None
 
         while not self._outbound_queue.empty():

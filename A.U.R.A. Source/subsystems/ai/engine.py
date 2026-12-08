@@ -23,8 +23,7 @@
 Angel Cartel A.U.R.A. Neural Inference Engine.
 
 UnifiedInferenceEngine manages local GGUF model load/unload and token streaming via
-llama.cpp (CUDA/Vulkan/CPU), NeuralHardwareCoProcessor handles optional OpenVINO/DirectML
-device arming (with background stream-mesh disabled), and tactical grounding comes from
+llama.cpp (CUDA/Vulkan/CPU), and tactical grounding comes from
 core.eve_data.get_tactical_grounding.
 """
 import os
@@ -34,7 +33,6 @@ import time
 from concurrent import futures
 from typing import Any, Dict, Generator, List, Literal, Optional
 
-import numpy as np
 import psutil
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -278,212 +276,47 @@ def _load_llama_with_timeout(llama_kwargs: Dict[str, Any], timeout_sec: float):
 
 class NeuralHardwareCoProcessor:
     """
-    Optional OpenVINO / DirectML co-processor helper.
+    Compatibility stub for legacy co-processor lifecycle hooks.
 
-    KNOWN ISSUE (NPU Acceleration Non-Functional):
-    Despite advertising Intel/AMD NPU acceleration, this class currently only builds
-    a random 512x512 dummy MatMul graph in OpenVINO/DirectML whose stream mesh is
-    explicitly disabled in ``start_stream_mesh()``. ``UnifiedInferenceEngine._load_model()``
-    still compiles this unused dummy graph at startup via ``arm_for_load()``, while 100%
-    of real LLM inference runs on ``llama.cpp`` (CPU, CUDA, or Vulkan).
-    This is a known bug and will be resolved at a later date.
+    All local LLM inference runs directly on ``llama.cpp`` (CPU, NVIDIA CUDA, or Vulkan).
+    The legacy OpenVINO/DirectML dummy MatMul graph has been removed so model startup no
+    longer compiles unused accelerator graphs.
     """
     def __init__(self, detector: HardwareDetector):
         self.detector = detector
         self.compiled_models: Dict[str, Any] = {}
         self.core = None
         self.base_model = None
-        self.active_backend = "Dynamic Hardware Acceleration"
+        self.active_backend = "llama.cpp (CPU/CUDA/Vulkan)"
         self.active_threads: List[Any] = []
         self.active_stop_event: Optional[Any] = None
         self._dml_session = None
 
-    def _ensure_core(self):
-        if self.core is None:
-            try:
-                import openvino as ov
-                from openvino import opset13 as ops
-                self.core = ov.Core()
-                param = ops.parameter([16, 512], np.float32, name="npu_tokens")
-                w1 = ops.constant(np.random.randn(512, 1024).astype(np.float32))
-                matmul1 = ops.matmul(param, w1, False, False)
-                relu1 = ops.relu(matmul1)
-                w2 = ops.constant(np.random.randn(1024, 1024).astype(np.float32))
-                matmul2 = ops.matmul(relu1, w2, False, False)
-                relu2 = ops.relu(matmul2)
-                w3 = ops.constant(np.random.randn(1024, 512).astype(np.float32))
-                matmul3 = ops.matmul(relu2, w3, False, False)
-                out = ops.relu(matmul3)
-                self.base_model = ov.Model([out], [param], "AURA_HighThroughput_NPU_Mesh")
-            except Exception as exc:
-                log_diagnostic_error(AURAErrorCode.ERR_2001_OPENVINO_NPU_FAILED, exc, "NeuralHardwareCoProcessor._ensure_core")
-
-    def _ensure_directml(self) -> bool:
-        if self._dml_session is not None:
-            return True
-        try:
-            from onnx import TensorProto, helper
-            import onnxruntime as ort
-
-            weight = np.random.randn(512, 512).astype(np.float32)
-            x_info = helper.make_tensor_value_info("X", TensorProto.FLOAT, [8, 512])
-            y_info = helper.make_tensor_value_info("Y", TensorProto.FLOAT, [8, 512])
-            w_tensor = helper.make_tensor(
-                "W",
-                TensorProto.FLOAT,
-                [512, 512],
-                weight.tobytes(),
-                raw=True,
-            )
-            node = helper.make_node("MatMul", ["X", "W"], ["Y"])
-            graph = helper.make_graph([node], "AURA_DirectML_Mesh", [x_info], [y_info], [w_tensor])
-            model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 13)])
-            self._dml_session = ort.InferenceSession(
-                model.SerializeToString(),
-                providers=["DmlExecutionProvider", "CPUExecutionProvider"],
-            )
-            return True
-        except Exception as exc:
-            log_diagnostic_error(
-                AURAErrorCode.ERR_2002_VULKAN_PIPE_FAILED,
-                exc,
-                "NeuralHardwareCoProcessor._ensure_directml",
-            )
-            self._dml_session = None
-            return False
-
     def arm_for_load(self, target_mode: str) -> None:
-        if not target_mode or target_mode in ("NONE", "CPU"):
-            return
-        if target_mode == "DIRECTML":
-            if self._ensure_directml():
-                print("[A.U.R.A.] AMD Ryzen AI DirectML coprocessor armed & ready for stream mesh.")
-            return
-        try:
-            self._ensure_core()
-            compiled = self._get_or_compile(target_mode)
-            if compiled is None:
-                return
-            if target_mode == "NPU":
-                print("[A.U.R.A.] Intel(R) AI Boost NPU coprocessor armed & ready for stream mesh.")
-            else:
-                print(f"[A.U.R.A.] OpenVINO coprocessor armed ({target_mode}).")
-        except Exception as exc:
-            log_diagnostic_error(AURAErrorCode.ERR_2001_OPENVINO_NPU_FAILED, exc, "NeuralHardwareCoProcessor.arm_for_load")
+        """No-op: local GGUF inference runs solely on llama.cpp (CPU/CUDA/Vulkan)."""
+        return None
 
-    def _get_or_compile(self, mode: str):
-        if mode in self.compiled_models:
-            return self.compiled_models[mode]
-        self._ensure_core()
-        if self.core is None or self.base_model is None:
-            return None
-        try:
-            devs = self.core.available_devices
-            if mode == "NPU" and "NPU" in devs:
-                self.compiled_models[mode] = self.core.compile_model(self.base_model, "NPU", {"NPU_USE_NPUW": "YES", "PERFORMANCE_HINT": "THROUGHPUT"})
-            elif mode in ["FULL_MESH", "NPU_GPU", "QUAD_MESH", "heavy_mesh", "quad_mesh"]:
-                active_targets = []
-                if "NPU" in devs:
-                    active_targets.append("NPU")
-                for d in devs:
-                    if d.startswith("GPU") and d not in active_targets:
-                        active_targets.append(d)
-                if "CPU" in devs:
-                    active_targets.append("CPU")
-                
-                target_str = f"AUTO:{','.join(active_targets)}" if len(active_targets) > 1 else (active_targets[0] if active_targets else "CPU")
-                self.compiled_models[mode] = self.core.compile_model(self.base_model, target_str, {"PERFORMANCE_HINT": "THROUGHPUT"})
-            elif mode == "GPU" and any(d.startswith("GPU") for d in devs):
-                gpu_dev = next(d for d in devs if d.startswith("GPU"))
-                self.compiled_models[mode] = self.core.compile_model(self.base_model, gpu_dev, {"PERFORMANCE_HINT": "THROUGHPUT"})
-            elif mode == "CPU" and "CPU" in devs:
-                self.compiled_models[mode] = self.core.compile_model(self.base_model, "CPU", {"PERFORMANCE_HINT": "THROUGHPUT"})
-            return self.compiled_models.get(mode)
-        except Exception as e:
-            log_diagnostic_error(AURAErrorCode.ERR_2001_OPENVINO_NPU_FAILED, e, f"NeuralHardwareCoProcessor._get_or_compile({mode})")
-            return None
-
-    def stop_all_workers(self):
-        """Immediately halts and joins any active asynchronous NPU, GPU, or CPU worker threads."""
-        if self.active_stop_event is not None:
-            try:
-                self.active_stop_event.set()
-            except Exception as exc:
-                log_soft_failure("NeuralHardwareCoProcessor.stop_all_workers.set", exc)
-        for t in self.active_threads:
-            try:
-                t.join(timeout=2.0)
-            except Exception as exc:
-                log_soft_failure("NeuralHardwareCoProcessor.stop_all_workers.join", exc)
+    def stop_all_workers(self) -> None:
+        """No-op: no background co-processor worker threads are spawned."""
         self.active_threads.clear()
         self.active_stop_event = None
 
-    def unload_coprocessor(self):
-        """Releases all OpenVINO compiled models, tensor buffers, and core instances."""
+    def unload_coprocessor(self) -> None:
+        """Clears compatibility state without holding OpenVINO/DirectML resources."""
         self.stop_all_workers()
-        session = self._dml_session
         self._dml_session = None
-        if session is not None:
-            try:
-                if hasattr(session, "close"):
-                    session.close()
-            except Exception as exc:
-                log_soft_failure("NeuralHardwareCoProcessor.unload_coprocessor.dml_close", exc)
-            try:
-                del session
-            except Exception as exc:
-                log_soft_failure("NeuralHardwareCoProcessor.unload_coprocessor.dml_del", exc)
         self.compiled_models.clear()
         self.base_model = None
         self.core = None
-        import gc
-        gc.collect()
-
-    def _start_directml_mesh(self):
-        if not self._ensure_directml() or self._dml_session is None:
-            return None
-        import threading
-        stop_event = threading.Event()
-        self.active_stop_event = stop_event
-        session = self._dml_session
-
-        def _dml_worker():
-            dummy = np.zeros((8, 512), dtype=np.float32)
-            while not stop_event.is_set():
-                try:
-                    session.run(None, {"X": dummy})
-                except Exception as exc:
-                    log_diagnostic_error(AURAErrorCode.ERR_2002_VULKAN_PIPE_FAILED, exc, "NeuralHardwareCoProcessor._dml_worker")
-                    break
-                time.sleep(0.005)
-
-        for _ in range(2):
-            worker = threading.Thread(target=_dml_worker, daemon=True)
-            worker.start()
-            self.active_threads.append(worker)
-        return stop_event
 
     def start_stream_mesh(self, target_mode: str = "NPU"):
-        """
-        KNOWN ISSUE / BUG: Dummy tensor mesh is explicitly disabled because it only ran a
-        random 512x512 MatMul graph and contended with llama.cpp for the same GPU/NPU.
-        Real NPU inference offload is not implemented yet; 100% of real inference runs on
-        llama.cpp. To be resolved at a later date.
-        """
+        """No-op: background dummy stream-mesh has been removed."""
         self.stop_all_workers()
         return None
 
-    def execute(self, target_mode: str = "FULL_MESH", iterations: int = 2):
-        # KNOWN ISSUE / BUG: Executes only the random 512x512 dummy MatMul graph, not real
-        # LLM inference (which runs 100% on llama.cpp). To be resolved at a later date.
-        compiled = self._get_or_compile(target_mode) or self._get_or_compile("FULL_MESH") or self._get_or_compile("CPU")
-        if compiled is not None:
-            try:
-                dummy_input = np.zeros((16, 512), dtype=np.float32)
-                for _ in range(iterations):
-                    compiled([dummy_input])
-            except Exception as e:
-                log_diagnostic_error(AURAErrorCode.ERR_2001_OPENVINO_NPU_FAILED, e, "NeuralHardwareCoProcessor.execute")
+    def execute(self, target_mode: str = "FULL_MESH", iterations: int = 2) -> None:
+        """No-op: dummy MatMul graph execution has been removed."""
+        return None
 
 
 class UnifiedInferenceEngine:
@@ -568,7 +401,7 @@ class UnifiedInferenceEngine:
         self.clear_abort()
         import gc
         gc.collect()
-        print("[A.U.R.A.] Neural Core & Co-processor unloaded. All CPU, iGPU, dGPU, and NPU resources released.")
+        print("[A.U.R.A.] Neural Core unloaded. All CPU and GPU resources released.")
 
     def _load_model(self):
         """Loads the local GGUF model into memory on-demand with optimized memory mapping and KV cache."""
@@ -656,16 +489,6 @@ class UnifiedInferenceEngine:
                 self.init_error = None
                 self.error_code = None
                 print(f"[A.U.R.A.] Tactical Neural Core '{config.model_display_name}' online & ready for combat!")
-
-                # KNOWN ISSUE / BUG: arm_for_load() still compiles the unused 512x512 dummy
-                # OpenVINO/DirectML MatMul graph at startup even though start_stream_mesh()
-                # is disabled and 100% of real inference runs on llama.cpp. To be resolved
-                # at a later date.
-                if self.coprocessor:
-                    try:
-                        self.coprocessor.arm_for_load(self.detector.preferred_coprocessor_target(heavy=False))
-                    except Exception as exc:
-                        log_soft_failure("UnifiedInferenceEngine._load_model.arm_for_load", exc)
             except futures.TimeoutError:
                 self.is_loaded = False
                 self.llm = None

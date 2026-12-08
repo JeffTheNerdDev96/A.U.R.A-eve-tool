@@ -1314,7 +1314,33 @@ class MainWindow(QMainWindow):
         }
         self._handle_live_intel_line(parsed)
 
+    def _play_threat_alert_sound(self, threat_level: str = "HIGH") -> None:
+        """Play a non-blocking alert chime when threat audio alerts are enabled."""
+        if not getattr(config, "windows_alerts_enabled", True):
+            return
+        if hasattr(self, "windows_alerts_cb") and not self.windows_alerts_cb.isChecked():
+            return
+        now = time.time()
+        if now - getattr(self, "_last_alert_sound_time", 0.0) < 1.5:
+            return
+        self._last_alert_sound_time = now
+        try:
+            if sys.platform == "win32":
+                import winsound
+                flag = (
+                    winsound.MB_ICONHAND
+                    if str(threat_level).upper() == "CRITICAL"
+                    else winsound.MB_ICONEXCLAMATION
+                )
+                winsound.MessageBeep(flag)
+            else:
+                QApplication.beep()
+        except Exception as exc:
+            log_soft_failure("MainWindow._play_threat_alert_sound", exc)
+
     def _on_threat_alert_event(self, evt: ThreatAlertEvent) -> None:
+        if evt.trigger_sound:
+            self._play_threat_alert_sound(evt.threat_level)
         parsed = dict(evt.payload) if evt.payload else {
             "system": evt.system,
             "ships": evt.ship_summary.split(", ") if evt.ship_summary else [],
@@ -1602,7 +1628,7 @@ class MainWindow(QMainWindow):
         count = parsed.get("est_count", 1)
         
         target_summary = f"{ships} (+{count} hostiles)" if count >= 5 else (f"{ships} (Pilot: {pilots})" if pilots else ships)
-        alert_header = f"🚨 <b>CRITICAL THREAT INCOMING:</b> `{sys_name}` — *{target_summary}* `[{flags}]`"
+        alert_header = f"🚨 CRITICAL THREAT INCOMING: `{sys_name}` — *{target_summary}* `[{flags}]`"
         
         piloted_line = f"• Capsuleer Active Ship: `{self.current_piloted_ship}`\n" if self.current_piloted_ship else ""
         piloted_directive = f"Evaluate this threat specifically for the Capsuleer flying a `{self.current_piloted_ship}` against {ships}. " if self.current_piloted_ship else ""
@@ -1885,7 +1911,7 @@ class MainWindow(QMainWindow):
                     f"• Threat Vectors & Chokepoints: Summary of dangerous gate camps, cyno drop hazards, and hostile fleet vectors.\n"
                     f"• Strategic Routing Order: Safe transit vector, gate alignment, and evasion directive."
                 )
-                header = f"📡 <b>D-SCAN Analyzer: Fleet Intel Matrix</b> ({total_items} reports decoded)"
+                header = f"📡 D-SCAN Analyzer: Fleet Intel Matrix ({total_items} reports decoded)"
             elif p_type == "combined":
                 prompt = (
                     f"[COMBINED FLEET & INTEL ANALYSIS — {total_items} ELEMENTS]\n\n"
@@ -1895,7 +1921,7 @@ class MainWindow(QMainWindow):
                     f"• Fleet Threat Composition: Mainline combat wings (Marauders/Battleships), logistics reps, and tackle/bubble hazards.\n"
                     f"• Strategic Action Order: Decisive engagement directive (optimal combat range envelope or immediate fleet warp out)."
                 )
-                header = f"📡 <b>D-SCAN Analyzer: Combined Fleet Matrix</b> ({total_items} elements detected)"
+                header = f"📡 D-SCAN Analyzer: Combined Fleet Matrix ({total_items} elements detected)"
             else:
                 prompt = (
                     f"[FLEET DIRECTIONAL SCAN ANALYSIS — {total_items} HOSTILE VESSELS]\n\n"
@@ -1905,7 +1931,7 @@ class MainWindow(QMainWindow):
                     f"• Fleet Composition & Primary Hazards: Summary of mainline DPS wings (Battleships/Marauders), logistics reps, and heavy neut/bubble threats from the scan.\n"
                     f"• Strategic Action Order: Decisive engagement directive (optimal combat range envelope or immediate fleet warp out order)."
                 )
-                header = f"📡 <b>D-SCAN Analyzer: Major Fleet Threat Matrix</b> ({threat_level} — {total_items} vessels)"
+                header = f"📡 D-SCAN Analyzer: Major Fleet Threat Matrix ({threat_level} — {total_items} vessels)"
         else:
             # Small skirmish or single encounter: Punchy, direct breakdown
             if p_type == "intel":
@@ -2266,20 +2292,17 @@ class MainWindow(QMainWindow):
             self.idle_timer.start(self.idle_timeout_ms)
 
     def _on_idle_timeout(self):
-        """Auto-purges memory and releases the neural model after 5 minutes of inactivity."""
+        """Parks the local neural model in standby after 5 minutes of inactivity without wiping chat history."""
         if self.worker is not None and self.worker.isRunning():
             self._reset_idle_timer()
             return
-            
+
         if self.engine.llm is not None:
             self.engine.unload_model()
-            self.chat_history.clear()
-            self.chat_display.clear()
-            self._update_context_display(0)
             self.tier_badge.setText(self._get_idle_badge_text())
             self.tier_badge.setStyleSheet(self._get_idle_badge_style())
             self.tier_badge.setToolTip(self._get_badge_tooltip())
-            self.chat_display.append("<br><small style='color: #64748b;'>💤 <i>[Idle Inactivity (5m): Neural core parked in Standby & memory purged. Auto-arms on next command.]</i></small><br>")
+            self.chat_display.append("<br><small style='color: #64748b;'>💤 <i>[Idle Inactivity (5m): Neural core parked in Standby. Conversation preserved; auto-arms on next command.]</i></small><br>")
             sb = self.chat_display.verticalScrollBar()
             sb.setValue(sb.maximum())
 
