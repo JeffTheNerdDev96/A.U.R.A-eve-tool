@@ -33,7 +33,6 @@ from .input_safety import (
     is_path_under, is_safe_log_file, wrap_untrusted
 )
 from .lifecycle import cleanup_temp_files, shutdown_application, install_thread_excepthook
-from .eve_data import lookup_ship, get_tactical_grounding, SHIP_DATABASE
 from .paths import (
     get_app_root, get_models_dir, get_data_dir, get_logs_dir,
     get_assets_dir, get_app_icon_path, get_checksum_path, get_bootstrap_dir, find_model_path
@@ -68,6 +67,13 @@ def __getattr__(name: str):
         from .event_bus import get_event_bus, EventBus
         globals()["get_event_bus"] = get_event_bus
         globals()["EventBus"] = EventBus
+        return globals()[name]
+    # Lazy-load eve_data to avoid requiring data/eve_dogma.sqlite in frozen launcher/setup stubs.
+    if name in ("lookup_ship", "get_tactical_grounding", "SHIP_DATABASE"):
+        from .eve_data import lookup_ship, get_tactical_grounding, SHIP_DATABASE
+        globals()["lookup_ship"] = lookup_ship
+        globals()["get_tactical_grounding"] = get_tactical_grounding
+        globals()["SHIP_DATABASE"] = SHIP_DATABASE
         return globals()[name]
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 

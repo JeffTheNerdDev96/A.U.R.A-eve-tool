@@ -1,3 +1,7 @@
+> **V1.0 Full Beta Release: Planned for December 2026**
+>
+> Big thanks to everyone who has been testing, using, and giving feedback through this almost 6 month alpha process. The full v1.0 beta release is planned for December 2026 while wrapping up a few remaining bug fixes. The release installer, SHA checksums, and full merged source code will be up on GitHub soon, alongside the full Rust release without AI.
+
 # Adaptive Underworld Recon Array (A.U.R.A.)
 
 **v1.0-beta** — unofficial New Eden all-in-one tactical companion. Designed with a 100% No-ESI, offline-first architecture: A.U.R.A. operates with local log tailing, clipboard parsing, offline SDE Dogma & market datasets, and a local **Microsoft Phi-4 Mini** EVE Online copilot companion, with optional opt-in network connectivity for Alliance XMPP communications and Mumble voice comms. No cloud telemetry. Zero ESI calls.

@@ -49,7 +49,7 @@ A.U.R.A. is an **offline-first, cross-platform companion** for EVE Online suppor
 
 **Purge:** Instantly halts neural token generation, unloads the local GGUF model from VRAM/RAM, purges conversation history, wipes attachments, and clears ephemeral session memory.
 
-**Inactivity Standby:** After **5 minutes** of inactivity (no user input and no active generation), the local model automatically unloads to free GPU/CPU resources. The next prompt re-arms the core on demand.
+**Inactivity Standby:** After **5 minutes** of inactivity (no user input and no active generation), the local model automatically unloads to free GPU/CPU resources while preserving your chat history. The next prompt re-arms the core on demand.
 
 ---
 
@@ -266,11 +266,13 @@ A.U.R.A. utilizes hardware-specific install scripts located in `A.U.R.A. Source/
 | `install_nvidia_cuda.bat` | NVIDIA Dedicated GPU (GeForce RTX 20/30/40, CUDA 12.4+) |
 | `install_amd_dgpu.bat` | AMD Dedicated GPU (Radeon RX 6000/7000, Vulkan 1.3) |
 | `install_amd_igpu.bat` | AMD Integrated GPU (Radeon 780M/890M, Vulkan 1.3) |
-| `install_amd_npu.bat` | AMD Ryzen AI NPU (XDNA Coprocessor, DirectML) |
+| `install_amd_npu.bat` | AMD Ryzen AI NPU (DirectML device probe; GGUF inference via CPU `llama.cpp`) |
 | `install_intel_dgpu.bat` | Intel Dedicated GPU (Intel Arc A-Series, OpenVINO / Vulkan) |
 | `install_intel_igpu.bat` | Intel Integrated GPU (Iris Xe / Intel Arc Graphics) |
-| `install_intel_npu.bat` | Intel NPU (AI Boost Level Zero Coprocessor) |
+| `install_intel_npu.bat` | Intel NPU (OpenVINO device probe; GGUF inference via CPU `llama.cpp`) |
 | `install_cpu.bat` | Standard Multi-Core CPU (SIMD AVX2 / AVX-512 Vector Mesh) |
+
+> **Inference Backend Note:** All local **Microsoft Phi-4 Mini** GGUF inference runs directly via `llama.cpp` on CPU, NVIDIA CUDA, or Vulkan (AMD/Intel GPUs). The OpenVINO (`install_intel_npu.bat`) and DirectML (`install_amd_npu.bat`) profiles provide optional hardware-probing packages only.
 
 Launch the application via `AURA_Setup_v1.0-beta.exe` (Windows standalone installer) or `scripts/run.bat` (`A.U.R.A. Source/scripts/run.bat`) in the repository. Windows and Steam Proton 11+ are the primary beta distribution targets.
 

@@ -10,18 +10,20 @@ Recommended: run `install_auto.bat` to detect hardware and compose stacks. Named
 
 OS GPU/NPU drivers are **checked and linked**, never silently installed.
 
+> **Inference Backend Note:** All local **Microsoft Phi-4 Mini** GGUF inference runs directly via `llama.cpp` (**CPU**, **NVIDIA CUDA**, or **Vulkan** on AMD/Intel GPUs). OpenVINO and DirectML packages in the NPU profiles are optional hardware-probing dependencies only — A.U.R.A. does not run LLM inference on Intel/AMD NPUs.
+
 ---
 
-## 1. Intel AI Boost NPU
+## 1. Intel AI Boost NPU *(Detection / Probing Profile)*
 * **Hardware**: `Intel(R) AI Boost` (Meteor Lake, Lunar Lake, Arrow Lake).
-* **Backend**: OpenVINO Level Zero NPU plugin (coprocessor). Chat GGUF stays on CPU llama-cpp unless an Intel GPU script/auto compose also installed Vulkan.
+* **Backend**: Optional OpenVINO runtime for device probing. All chat GGUF inference runs via `llama.cpp` on CPU (or Vulkan if an Intel GPU script/auto compose also installed Vulkan).
 * **Setup**: `install_intel_npu.bat`
 
 ---
 
-## 2. AMD Ryzen AI (XDNA NPUs)
+## 2. AMD Ryzen AI (XDNA NPUs) *(Detection / Probing Profile)*
 * **Hardware**: Ryzen AI 300 / 8040 / 7040 (XDNA / XDNA 2).
-* **Backend**: ONNX Runtime DirectML coprocessor. Chat GGUF uses CPU llama-cpp on this named script.
+* **Backend**: Optional ONNX Runtime DirectML package for device probing. All chat GGUF inference runs via `llama.cpp` on CPU (or Vulkan via `install_amd_igpu.bat` / `install_auto.bat`).
 * **Setup**: `install_amd_npu.bat`
 
 ---

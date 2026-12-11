@@ -149,7 +149,7 @@ The automated test runner executes the following suites:
 
 All standardized error codes live in [`core/error_handler.py`](A.U.R.A.%20Source/core/error_handler.py) (`AURAErrorCode`). Diagnostics are logged to `%LOCALAPPDATA%\aura\logs\crash.log` on Windows or `~/.local/share/aura/logs/crash.log` on Linux (override with `AURA_LOG_DIR` or `AURA_PORTABLE=1`).
 
-> **Runtime Notes:** `entry/app.py`, `scripts/run.bat`, and `linux/run_aura.sh` export `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` so `pymumble==1.6.1` operates cleanly alongside `protobuf==7.36.2`. Optional Proton/Wine fallback DLLs (`bootstrap/wine_dlls/`) are only populated during standalone packaging builds.
+> **Runtime Notes:** `entry/app.py`, `scripts/run.bat`, and `linux/run_aura.sh` export `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python` so `pymumble==1.6.1` operates cleanly alongside `protobuf==7.36.2`. Optional Proton/Wine fallback DLLs (`bootstrap/wine_dlls/`) are only populated during standalone packaging builds. Local LLM inference runs solely via `llama.cpp` (CPU, NVIDIA CUDA, or Vulkan); `NeuralHardwareCoProcessor` in `subsystems/ai/engine.py` is retained only as a no-op lifecycle compatibility stub.
 
 | Series | Domain |
 |---|---|
